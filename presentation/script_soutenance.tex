@@ -1,0 +1,185 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}\usepackage[utf8]{inputenc}\usepackage[french]{babel}\usepackage{lmodern}
+\usepackage[a4paper,margin=2.2cm]{geometry}\usepackage{booktabs}\usepackage{fancyhdr}
+\setlength{\parindent}{0pt}\setlength{\parskip}{4pt}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small Master SDSI -- Machine Learning}\fancyhead[R]{\small Script de soutenance}\fancyfoot[C]{\small\thepage}
+\begin{document}
+{\Large\bfseries Script de soutenance -- Détection des faux comptes\par}\medskip
+10 minutes de présentation + 5 minutes de démonstration, sans questions. Le même texte est dans les notes de \texttt{presentation.pptx}.
+
+\begin{tabular}{@{}llr@{}}\toprule Orateur & Diapositives & Durée \\\midrule
+Mouad Abiza & 1--4 (introduction, données) & 2\,min\,20 \\
+Larbi Squalli & 5--8 (qualité, fuites, exploration, tweets) & 2\,min\,30 \\
+Mouad Rahmani & 9--12 (méthode, modèles, test, erreurs) & 2\,min\,30 \\
+Oussama Yinssi & 13--16 (généralisation, extensions, SHAP) & 2\,min\,10 \\
+Mouad Abiza & 18 (conclusion) & 0\,min\,30 \\\midrule
+\multicolumn{2}{@{}l}{Total présentation} & 10\,min\,00 \\
+Oussama Yinssi & 17 (démonstration en direct) & 5\,min\,00 \\\bottomrule\end{tabular}
+\subsection*{Diapositive 1 -- Titre}
+\textbf{Mouad Abiza — 0\,min\,30}
+
+Bonjour. Nous présentons notre mini-projet de Machine Learning : la détection des faux comptes sur les réseaux sociaux, encadré par le Professeur Kharroubi.
+
+Nous sommes quatre : je présente le contexte et les données, Larbi l'analyse des données, Mouad Rahmani les modèles, et Oussama la généralisation, l'interprétation et la démonstration.
+
+\subsection*{Diapositive 2 -- Un faux compte peut-il être reconnu à son profil ?}
+\textbf{Mouad Abiza — 0\,min\,40}
+
+Les faux comptes servent à manipuler l'opinion ou à gonfler une popularité. En 2017, Cresci et ses collègues ont montré un changement de paradigme : les anciens spambots sont faciles à repérer, mais les social spambots imitent les humains.
+
+Notre cahier des charges pose trois questions : quelles variables séparent humains et bots ; un modèle entraîné sur des bots simples reconnaît-il les bots sophistiqués ; et les tweets apportent-ils quelque chose de plus que le profil.
+
+Le critère de réussite : F1 au moins 0,90 et ROC-AUC au moins 0,95.
+
+\subsection*{Diapositive 3 -- Une chaîne CRISP-DM en sept étapes}
+\textbf{Mouad Abiza — 0\,min\,30}
+
+Notre démarche suit CRISP-DM : collecte des huit groupes, nettoyage, recherche des fuites de données, construction des variables, modèles en validation croisée, puis tests de généralisation, explication et démonstration.
+
+Les deux étapes en rose sont celles qui ont le plus changé nos conclusions : la recherche de fuites et les tests sur des bots jamais vus.
+
+\subsection*{Diapositive 4 -- 11 017 comptes, huit groupes, 68,5 \% de bots}
+\textbf{Mouad Abiza — 0\,min\,40}
+
+La copie Kaggle citée dans le cahier des charges ne contient que deux groupes. Nous avons pris la version complète du Bot Repository de l'Indiana University, et nous travaillons sur huit groupes : 11 017 comptes, humains, social spambots et traditional spambots.
+
+Un tiers sont des humains, deux tiers des bots. Attention : un modèle qui dit toujours « bot » a déjà 68,5 \% d'accuracy. Les groupes vont de 100 à 3 474 comptes, donc tous nos découpages sont stratifiés par groupe.
+
+Je passe la parole à Larbi pour l'analyse des données.
+
+\subsection*{Diapositive 5 -- Chaque groupe a sa propre façon d'être vide}
+\textbf{Larbi Squalli — 0\,min\,40}
+
+Chaque groupe a été collecté à une époque différente, avec un outil différent. Cette carte montre la part de valeurs vides par groupe et par colonne.
+
+Des colonnes entières sont vides pour un groupe et pleines pour les autres : par exemple lang, default\_profile et la bannière pour traditional spambots 1. Les dates de création ont même trois formats différents.
+
+Si on laisse pandas deviner les types, le format seul révèle le groupe. Nous avons donc écrit une règle explicite par champ, dans un seul fichier partagé par le notebook et l'application.
+
+\subsection*{Diapositive 6 -- Une seule colonne suffisait à tout classer}
+\textbf{Larbi Squalli — 0\,min\,40}
+
+Une colonne qui identifie le groupe donne la réponse sans rien dire du comportement. Nous avons classé chaque compte avec une seule colonne.
+
+L'année de collecte donne 100 \% : chaque groupe a été collecté une année différente. Le simple fait que test\_set\_2 soit renseigné donne presque 96 \%.
+
+Un modèle qui utilise ces colonnes serait parfait ici et inutile en pratique. Nous les avons toutes supprimées. Notre règle : un score proche de 100 \% déclenche d'abord une recherche de fuite.
+
+\subsection*{Diapositive 7 -- Les bots ne « likent » pas}
+\textbf{Larbi Squalli — 0\,min\,40}
+
+Voici la médiane de chaque variable par groupe. La colonne la plus frappante est celle des likes donnés : 1 286 en médiane chez les humains, et 0 ou 1 dans chacun des sept groupes de bots.
+
+Côté activité, la plupart des bots sont presque silencieux, sauf traditional spambots 3, qui publient environ 18 tweets par jour.
+
+Les social spambots, eux, ont des nombres d'abonnés et d'abonnements proches des humains : ils sont conçus pour paraître normaux sur les chiffres les plus visibles.
+
+\subsection*{Diapositive 8 -- 69 \% des humains n'ont aucun tweet dans les données}
+\textbf{Larbi Squalli — 0\,min\,30}
+
+Pour les tweets, une surprise : seuls 31 \% des humains en ont dans la version diffusée, et trois groupes de bots n'en ont aucun.
+
+Si on mettait les tweets dans le modèle principal, « pas de tweets » deviendrait une nouvelle fuite.
+
+Décision : le modèle principal utilise le profil seul, et les tweets font l'objet d'une expérience séparée, qu'Oussama présentera. Je passe la parole à Mouad Rahmani pour les modèles.
+
+\subsection*{Diapositive 9 -- Sans l'âge : même F1, plus de bots nouveaux détectés}
+\textbf{Mouad Rahmani — 0\,min\,40}
+
+Notre protocole : 80 \% pour l'entraînement, 20 \% pour le test, stratifié par groupe, graine 42. Tous les choix se font en validation croisée à cinq plis ; le test n'est ouvert qu'une seule fois.
+
+Premier choix : l'âge du compte. Le retirer ne coûte que 0,0006 de F1, moins que la variation entre plis. Mais avec l'âge, le modèle ne détecte que 15 \% des social spambots jamais vus, contre 23 \% sans : il apprenait les années de création des campagnes.
+
+Nous avons donc gardé 21 variables, sans l'âge.
+
+\subsection*{Diapositive 10 -- LightGBM et Random Forest à égalité en tête}
+\textbf{Mouad Rahmani — 0\,min\,40}
+
+Nous avons comparé quatre modèles avec une recherche de grille : régression logistique, Random Forest, LightGBM et un MLP. Le déséquilibre est géré par class\_weight, sans SMOTE.
+
+Première chose : un modèle qui dit toujours « bot » a déjà un F1 de 0,81. Le F1 seul ne suffit pas, nous regardons aussi la ROC-AUC.
+
+LightGBM et Random Forest sont à égalité, à 0,990, l'écart est plus petit que la variation entre plis. Nous retenons LightGBM : rapide, et compatible avec l'explication exacte de SHAP.
+
+\subsection*{Diapositive 11 -- Sur le test : F1 0,991 et ROC-AUC 0,9965}
+\textbf{Mouad Rahmani — 0\,min\,35}
+
+Sur le jeu de test, utilisé une seule fois : F1 de 0,991 et ROC-AUC de 0,9965, presque identiques à la validation croisée. Le critère du cahier des charges est largement atteint.
+
+Par groupe, tous les groupes dépassent 94 \%. Les plus difficiles sont social spambots 3, social spambots 1 et traditional spambots 3.
+
+Conclusion : un type de bot que le modèle a déjà vu est très bien reconnu.
+
+\subsection*{Diapositive 12 -- 6 humains signalés à tort sur 695}
+\textbf{Mouad Rahmani — 0\,min\,35}
+
+Regardons les erreurs. Sur 695 humains du test, 6 sont signalés à tort, soit 0,9 \%. Ce sont surtout des comptes qui ne likent presque jamais : ils ressemblent à des bots sur la variable la plus forte du modèle.
+
+Du côté des bots, 21 sont manqués sur 1 509, surtout parmi les social spambots 1 et 3, les plus proches des humains.
+
+Pour nous, cela veut dire qu'un score élevé doit déclencher une revue humaine, jamais une suspension automatique. Je laisse la parole à Oussama.
+
+\subsection*{Diapositive 13 -- Sans social spambots à l'entraînement : 23 \% détectés}
+\textbf{Oussama Yinssi — 0\,min\,40}
+
+Voici le résultat le plus important. Comme le demande le cahier des charges, nous avons réentraîné le modèle sans aucun social spambot, puis nous l'avons testé sur eux.
+
+Il n'en détecte que 23 \%, contre 95 à 99 \% quand il les a vus. Et selon la campagne : 65 \% pour la campagne politique, 29 \% pour Amazon, et seulement 11 \% pour les applications.
+
+Les humains restent bien classés, à 99,3 \% : le modèle ne répond pas « humain » à tout, il ne reconnaît simplement pas ces bots. C'est exactement le changement de paradigme décrit par Cresci.
+
+\subsection*{Diapositive 14 -- Un détecteur ne vaut que par la diversité des bots vus}
+\textbf{Oussama Yinssi — 0\,min\,30}
+
+Nous avons étendu le test : chaque groupe de bots est retiré à tour de rôle de l'entraînement.
+
+Certains groupes sont couverts par les autres, à 93-99 \%. Mais trois groupes sont vraiment nouveaux : social spambots 3 à 56 \%, traditional 3 à 38 \%, et traditional 4 à seulement 19 \%, car ses profils sont entièrement remplis.
+
+La leçon : un détecteur ne vaut que par la diversité des bots qu'il a vus.
+
+\subsection*{Diapositive 15 -- Le profil suffit pour les bots connus}
+\textbf{Oussama Yinssi — 0\,min\,30}
+
+Deux extensions. En multi-classe, le modèle reconnaît le type de faux compte avec un F1 macro de 0,985 : chaque type laisse une empreinte distincte.
+
+Pour la question 3, sur les 6 995 comptes qui ont des tweets : sur les bots connus, le profil suffit, 0,991 contre 0,993 avec les tweets. Pour les bots nouveaux, nous ne pouvons pas conclure : les seuls bots non sociaux qui ont des tweets forment une seule campagne de 2010, ce qui est trop étroit pour entraîner un modèle.
+
+\subsection*{Diapositive 16 -- Likes, nombre de tweets, abonnements, bannière}
+\textbf{Oussama Yinssi — 0\,min\,30}
+
+Pour la question 1, SHAP mesure la contribution de chaque variable. Les likes dominent, puis le nombre de tweets, le nombre d'abonnements et la bannière.
+
+À droite, l'effet est à seuil : en dessous d'une dizaine de likes, la variable pousse fortement vers « bot ». C'est ce qui explique l'avantage des arbres sur le modèle linéaire.
+
+La bannière n'est que cinquième. Passons à la démonstration.
+
+\subsection*{Diapositive 17 -- Démonstration en direct}
+\textbf{Oussama Yinssi — 5\,min\,00, démonstration}
+
+Lancer : streamlit run app/streamlit\_app.py
+
+1. Exemple « humain typique » → 0,0 \%. Montrer le graphique SHAP : les likes et les tweets poussent vers « humain ».
+
+2. Exemple « social spambot » → 100 \%. Montrer que l'explication désigne les likes et le nombre de tweets.
+
+3. Exemple « traditional spambot » → 100 \% : 950 abonnements, aucun like, un lien publicitaire.
+
+4. Sur le social spambot, mettre les likes à 30 → 0,1 \% : un bot qui like quelques tweets passe pour un humain.
+
+5. Revenir à l'humain, mettre les likes à 0 → 85,7 \% ; décocher la bannière → 98,7 \%. C'est la limite du modèle, et la raison pour laquelle un score doit mener à une revue humaine.
+
+\subsection*{Diapositive 18 -- Un score facile à 0,991, une généralisation limitée à 23 \%}
+\textbf{Mouad Abiza — 0\,min\,30}
+
+Pour conclure : sur les bots connus, notre modèle atteint F1 0,991 et ROC-AUC 0,9965, bien au-delà du cahier des charges. Mais ce score est facile : face à des bots jamais vus, il n'en détecte que 23 \%.
+
+Retirer les variables qui encodent l'époque améliore la généralisation ; le vrai levier est d'entraîner sur des campagnes plus variées. Nos limites : des données de 2009 à 2016, une proportion de bots artificielle, et une forte dépendance aux likes.
+
+Merci de votre attention.
+
+\subsection*{Diapositive 19 -- Les sept décisions du projet}
+\textbf{Annexe — non présentée, à garder en réserve}
+
+
+
+\end{document}
