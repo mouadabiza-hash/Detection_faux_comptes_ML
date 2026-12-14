@@ -1,0 +1,815 @@
+% Rapport de projet -- Détection des faux comptes sur les réseaux sociaux (Cresci-2017, 8 groupes)
+% Compilation : pdflatex rapport.tex (deux passes, pour la table des matières)
+% Figures : .venv\Scripts\python report\make_figures_full.py   (figures/full/*.png)
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[french]{babel}
+\usepackage{lmodern}
+\usepackage[a4paper,top=2.4cm,bottom=2.4cm,left=2.3cm,right=2.3cm,headheight=14pt]{geometry}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{float}
+\usepackage{fancyhdr}
+\usepackage{amssymb}
+\usepackage[htt]{hyphenat}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{figures/full/}{figures/}}
+\captionsetup{font=small,labelfont=bf,labelsep=period}
+\captionsetup[table]{position=top}
+\setlist{itemsep=1pt,topsep=2pt}
+\setlist[itemize]{label=---}
+\setlength{\parskip}{4pt}
+\setlength{\parindent}{0pt}
+\setlength{\emergencystretch}{2em}
+
+\pagestyle{fancy}\fancyhf{}
+\renewcommand{\headrulewidth}{0.4pt}
+\fancyhead[L]{\small Master SDSI -- Machine Learning}
+\fancyhead[R]{\small Détection des faux comptes}
+\fancyfoot[C]{\small\thepage}
+
+\newcommand{\en}[1]{\textit{#1}}
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\analyse}{\par\smallskip\textbf{Analyse.}}
+\newcommand{\decision}[1]{\par\smallskip\textbf{Décision.} #1\par}
+\newcommand{\fig}[3][\textwidth]{\begin{figure}[H]\centering\includegraphics[width=#1]{#2}\caption{#3}\end{figure}}
+
+\begin{document}
+
+% ======================================================================== page de titre
+\begin{titlepage}
+\centering
+\includegraphics[width=0.95\textwidth]{logos.png}\par
+\vspace{3cm}
+{\LARGE\bfseries Détection des faux comptes\\[4pt] sur les réseaux sociaux\par}
+\vspace{0.5cm}
+{\Large Apprentissage automatique sur huit groupes\\ du jeu de données Cresci-2017\par}
+\vspace{0.4cm}
+{\large Analyse des données, quatre modèles supervisés, généralisation,\\ interprétation SHAP et application de démonstration\par}
+\vspace{2.4cm}
+{Master SDSI, FST Fès\par}
+\vspace{0.15cm}
+{Module : Machine Learning\par}
+\vspace{1.2cm}
+{Réalisé par :\par}
+\vspace{0.15cm}
+{Mouad Abiza \quad Larbi Squalli \quad Mouad Rahmani \quad Oussama Yinssi\par}
+\vspace{0.5cm}
+{Encadré par : Pr. Jamal Kharroubi\par}
+\vspace{0.3cm}
+{Décembre 2026\par}
+\vfill
+{Année Universitaire 2026-2027\par}
+\end{titlepage}
+
+% ======================================================================== résumé + sommaire
+\begin{center}\begin{minipage}{0.9\textwidth}\small
+\centerline{\textbf{Résumé}}\smallskip
+Ce rapport présente un système de détection automatique des faux comptes sur Twitter, construit sur les
+\textbf{11\,017 comptes} de huit groupes du jeu de données Cresci-2017 : comptes humains, \en{social spambots} et
+\en{traditional spambots}. L'analyse des données révèle des \textbf{fuites de données} (\en{data leakage}) :
+l'année de collecte suffit à classer 100\,\% des comptes. Après suppression de 26 colonnes sur 42 et de l'âge du compte,
+quatre modèles sont comparés en validation croisée (\en{cross-validation}) : régression logistique, forêt aléatoire
+(\en{Random Forest}), LightGBM et réseau de neurones (MLP). LightGBM est retenu et atteint sur le test
+\textbf{F1 = 0,991} et \textbf{ROC-AUC = 0,9965}. Le résultat principal concerne la généralisation : entraîné sur les seuls
+\en{traditional spambots}, le modèle ne détecte que \textbf{23\,\%} des \en{social spambots}, contre 95 à 99\,\% lorsqu'ils
+sont vus, ce qui reproduit le « changement de paradigme » décrit par Cresci et al. Le modèle est expliqué avec SHAP et
+exposé dans une application Streamlit.
+
+\smallskip
+\textbf{Mots-clés :} détection de bots, faux comptes, \en{gradient boosting}, LightGBM, \en{data leakage},
+généralisation, \en{leave-one-group-out}, SHAP, Streamlit.
+\end{minipage}\end{center}
+
+\vspace{0.5cm}
+\tableofcontents
+\newpage
+
+% ======================================================================== 1
+\section{Introduction et objectifs}
+
+Les faux comptes servent à manipuler l'opinion, diffuser du spam ou gonfler une popularité.
+Cresci et al.~\cite{cresci2017} ont montré un \textbf{changement de paradigme} : les \en{traditional spambots}
+sont répétitifs et faciles à repérer ; les \en{social spambots} imitent les humains au point de tromper les outils
+existants et des annotateurs humains.
+
+\textbf{Problématique.} Distinguer un compte authentique d'un faux compte à partir de son profil et de son activité,
+y compris lorsque le faux compte imite un humain.
+
+Le travail répond aux trois questions de recherche du cahier des charges :
+\begin{enumerate}[label=\textbf{Q\arabic*.}]
+\item Quelles caractéristiques séparent le mieux les comptes humains des faux comptes ?
+\item Un modèle entraîné sur des bots « simples » reconnaît-il les bots « sophistiqués » ?
+\item Les métadonnées du profil suffisent-elles, ou le contenu des tweets apporte-t-il un gain réel ?
+\end{enumerate}
+
+\begin{table}[H]
+\centering\small
+\caption{Exigences principales du cahier des charges.}
+\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}Xl@{}}
+\toprule
+Réf. & Exigence & Priorité \\
+\midrule
+BF1--BF4 & Fusion des groupes, nettoyage, variables dérivées, visualisations & obligatoire \\
+BF5 & Au moins quatre algorithmes, optimisation des hyperparamètres & obligatoire \\
+BF6 & Précision, rappel, F1, ROC-AUC, matrice de confusion, globalement et par groupe & obligatoire \\
+BF7--BF8 & Probabilité pour un nouveau compte et explication de la prédiction & obligatoire \\
+-- & Généralisation : entraîner sans les \en{social spambots}, tester sur eux & obligatoire \\
+-- & Multi-classe ; texte des tweets ; démo Streamlit (BF9) & optionnel \\
+BNF1 & F1 $\geq$ 0,90 et ROC-AUC $\geq$ 0,95 sur le jeu de test & critère de réussite \\
+BNF2, BNF7 & Reproductibilité (graine fixée) ; éthique et analyse des faux positifs & obligatoire \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+La démarche suit CRISP-DM~\cite{crisp} (figure~\ref{fig:pipeline}).
+
+\begin{figure}[H]\centering
+\includegraphics[width=\textwidth]{pipeline.pdf}
+\caption{Chaîne de traitement du projet. En rose, les deux étapes qui ont le plus changé les conclusions.}
+\label{fig:pipeline}
+\end{figure}
+
+% ======================================================================== 2
+\section{Jeu de données}
+
+\subsection{Source et composition}
+
+La copie Kaggle citée dans le cahier des charges ne contient que \textbf{deux groupes}
+(\code{genuine\_accounts} et \code{social\_spambots\_1}). Nous utilisons la version complète du
+\en{Bot Repository} de l'Indiana University~\cite{repo} (\code{cresci-2017.csv.zip}, 466\,Mo), sous licence
+\textbf{recherche uniquement}. Le projet porte sur \textbf{huit groupes} : les comptes humains, trois groupes de
+\en{social spambots} et quatre groupes de \en{traditional spambots}. Chaque groupe est un dossier avec \code{users.csv}
+(profils) et, pour cinq groupes, \code{tweets.csv}.
+
+\begin{table}[H]
+\centering\small
+\caption{Les huit groupes étudiés.}
+\label{tab:groups}
+\begin{tabular}{@{}llrcr@{}}
+\toprule
+Groupe & Description & Comptes & Collecte & Avec tweets \\
+\midrule
+\code{genuine\_accounts} & humains vérifiés & 3\,474 & 2015 & 31\,\% \\
+\code{social\_spambots\_1} & retweets d'un candidat politique italien & 991 & 2014 & 100\,\% \\
+\code{social\_spambots\_2} & promotion d'applications mobiles & 3\,457 & 2014 & 100\,\% \\
+\code{social\_spambots\_3} & promotion de produits Amazon & 464 & 2014 & 100\,\% \\
+\code{traditional\_spambots\_1} & spammeurs d'une étude antérieure & 1\,000 & 2010 & 100\,\% \\
+\code{traditional\_spambots\_2} & liens frauduleux & 100 & 2014 & 0\,\% \\
+\code{traditional\_spambots\_3} & offres d'emploi automatisées & 403 & 2016 & 0\,\% \\
+\code{traditional\_spambots\_4} & offres d'emploi automatisées & 1\,128 & 2016 & 0\,\% \\
+\midrule
+Total & & 11\,017 & & 63\,\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\fig{f02_dataset.png}{Vue d'ensemble : (a) comptes par groupe, (b) répartition par type, (c) taille des fichiers (échelle log).\label{fig:dataset}}
+
+\analyse
+\begin{itemize}
+\item \textbf{31,5\,\% d'humains pour 68,5\,\% de bots} : une proportion fixée par les auteurs, inverse de la réalité.
+Un modèle qui répond toujours « bot » obtient déjà 68,5\,\% d'accuracy.
+\item Les groupes sont très inégaux, de 100 comptes (\code{traditional\_spambots\_2}) à 3\,474. Tout découpage doit
+être \textbf{stratifié par groupe}.
+\item Les profils sont légers (quelques Mo) ; les tweets pèsent 2,2\,Go, dont 1\,Go pour les seuls humains.
+\item \code{traditional\_spambots\_3} compte \textbf{403} comptes, et non 433 comme indiqué dans le cahier des charges.
+\end{itemize}
+
+\subsection{Qualité et hétérogénéité}
+
+Chaque groupe a été collecté à une époque différente, avec un outil différent. La figure~\ref{fig:quality}
+mesure la part de valeurs vides ou \code{NULL} de chaque colonne brute.
+
+\fig{f03_quality.png}{Part de valeurs vides ou \code{NULL} par groupe et par colonne brute (\%).\label{fig:quality}}
+
+\analyse
+\begin{itemize}
+\item \textbf{Des colonnes entières sont vides pour un groupe et pleines pour les autres} : \code{lang},
+\code{default\_profile} et la bannière sont \code{NULL} pour tout \code{traditional\_spambots\_1} ;
+les colonnes \code{test\_set\_*} n'existent que dans certains groupes.
+\item Les dates de création ont trois formats : texte Twitter, millisecondes \en{epoch} suffixées par \code{L}
+(\code{1183552203000L}), et formats mixtes.
+\item Laisser pandas deviner les types reviendrait à encoder le groupe dans le \emph{format} des données.
+\end{itemize}
+\decision{Chaque champ est converti par une règle explicite, écrite une seule fois dans \code{src/features.py}
+et partagée par le notebook et l'application. \code{NULL}, vide et \code{nan} valent « absent ».}
+
+\subsection{Dictionnaire des colonnes}
+
+Les 42 colonnes brutes ont été examinées une par une : sens, qualité, risque de fuite.
+
+\fig[0.95\textwidth]{f04_dictionary.png}{(a) Décision prise sur les 42 colonnes ; (b) motif des 26 suppressions.\label{fig:dict}}
+
+\analyse
+\begin{itemize}
+\item \textbf{9 colonnes gardées} (compteurs, réglages), \textbf{7 transformées} (nom, pseudo, URL, localisation,
+bio, bannière, date de création) et \textbf{26 supprimées}.
+\item Les suppressions concernent surtout les champs vides, le bruit de design (couleurs de thème) et les URL brutes ;
+\textbf{cinq colonnes sont des fuites} (dates de collecte, \code{test\_set\_*}).
+\end{itemize}
+
+% ======================================================================== 3
+\section{Fuites de données et pièges}
+
+\subsection{Les colonnes qui donnent la réponse}
+
+Une colonne qui identifie le \emph{groupe} donne la réponse sans rien dire du \emph{comportement}. Pour la mesurer,
+chaque compte est classé avec une seule colonne (règle : classe majoritaire de chaque valeur).
+
+\fig{f05_leakage.png}{(a) Accuracy obtenue avec une seule colonne ; (b) année de collecte de chaque groupe (comptes).\label{fig:leak}}
+
+\analyse
+\begin{itemize}
+\item \textbf{L'année de collecte seule classe 100\,\% des comptes} : les humains ont été collectés en 2015, aucun bot
+cette année-là. Un modèle qui l'utilise serait parfait ici et inutile en pratique.
+\item Le simple fait que \code{test\_set\_2} soit renseigné donne 95,8\,\%.
+\item \code{lang} paraît inoffensive (70,7\,\%, à peine plus que « toujours bot ») mais isole la campagne italienne et
+le groupe \code{NULL}.
+\end{itemize}
+\decision{Toutes ces colonnes sont supprimées. Règle du projet : un score proche de 100\,\% déclenche d'abord une
+recherche de fuite.}
+
+\subsection{Date de création et bannière}
+
+\fig{f06_creation_banner.png}{(a) Année de création des comptes (\% du groupe) ; (b) part de comptes avec bannière, par année de collecte.\label{fig:creation}}
+
+\analyse
+\begin{itemize}
+\item \textbf{Les campagnes créent leurs comptes par lots} : 98\,\% de \code{social\_spambots\_2} et 99\,\% de
+\code{traditional\_spambots\_2} en 2014, 86\,\% de \code{traditional\_spambots\_4} et 76\,\% de
+\code{traditional\_spambots\_1} en 2009. Les humains sont étalés de 2009 à 2014.
+\item La bannière n'existe que depuis septembre 2012 : 0\,\% chez \code{traditional\_spambots\_1} (collecte 2010),
+100\,\% chez \code{traditional\_spambots\_2} et \code{\_4}. Elle mesure en partie l'\textbf{époque} de collecte.
+\end{itemize}
+\decision{L'âge du compte et la bannière sont suspects. Leur sort est tranché par l'expérience (section~\ref{sec:featsets}).}
+
+% ======================================================================== 4
+\section{Analyse exploratoire}
+
+\subsection{Variables construites}
+
+\begin{table}[H]
+\centering\small
+\caption{Variables construites à partir des profils et des tweets.}
+\label{tab:features}
+\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}X@{}}
+\toprule
+Famille & Variables \\
+\midrule
+Compteurs (5) & \code{statuses\_count}, \code{followers\_count}, \code{friends\_count}, \code{favourites\_count}, \code{listed\_count} \\
+Réglages (8) & \code{default\_profile}, \code{default\_profile\_image}, \code{geo\_enabled}, \code{profile\_use\_background\_image}, \code{has\_url}, \code{has\_location}, \code{has\_banner}, \code{has\_description} \\
+Texte du profil (5) & \code{desc\_len}, \code{desc\_has\_url}, \code{name\_len}, \code{screen\_name\_len}, \code{screen\_name\_digits} \\
+Ratios (3) & \code{followers\_friends\_ratio}, \code{favourites\_per\_tweet}, \code{listed\_per\_1k\_followers} \\
+Âge (2, retirées) & \code{account\_age\_days}, \code{tweets\_per\_day} (référence : 01/01/2016) \\
+\midrule
+Tweets (12) & \code{retweet\_ratio}, \code{reply\_ratio}, \code{mean\_hashtags}, \code{mean\_urls}, \code{mean\_mentions}, \code{n\_sources}, \code{top\_source\_share}, \code{mean\_text\_len}, \code{duplicate\_text\_ratio}, \code{hour\_std}, \code{hour\_entropy}, \code{n\_tweets\_sampled} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Distributions des compteurs}
+
+\fig{f07_kde.png}{Distribution des compteurs par type de compte (échelle log, densité normalisée par type).\label{fig:kde}}
+
+\analyse
+\begin{itemize}
+\item \textbf{Les likes donnés} (a) séparent le mieux : les deux types de bots s'empilent à zéro, les humains
+s'étalent vers la droite.
+\item Les \en{social spambots} recouvrent les humains sur les abonnés et les abonnements (c, d) : ils sont conçus
+pour paraître normaux sur les chiffres les plus visibles.
+\item Les \en{traditional spambots} suivent beaucoup de comptes pour leur nombre de tweets.
+\end{itemize}
+
+\fig{f08_medians.png}{Médiane de chaque variable par groupe. La couleur est relative à chaque colonne (échelle log).\label{fig:medians}}
+
+\analyse
+\begin{itemize}
+\item \textbf{Likes donnés : médiane 1\,286 chez les humains, 0 ou 1 dans chacun des sept groupes de bots.}
+\item Ratio abonnés/abonnements : 1,02 chez les humains, 0,12 chez \code{social\_spambots\_2} (5 abonnés pour 39 abonnements)
+et 0,27 chez \code{traditional\_spambots\_1} (956 abonnements).
+\item Activité : environ 5 tweets par jour chez les humains ; la plupart des bots sont presque silencieux, sauf
+\code{traditional\_spambots\_3} (18 par jour) et \code{social\_spambots\_3} (7,4).
+\end{itemize}
+
+\subsection{Réglages du profil}
+
+\fig[0.95\textwidth]{f09_flags.png}{Part des comptes ayant chaque réglage, par groupe (\%).\label{fig:flags}}
+
+\analyse
+\begin{itemize}
+\item \textbf{Chaque campagne a une signature} : \code{social\_spambots\_2} n'a ni bannière, ni URL, ni localisation,
+ni bio (0\,\%) ; \code{traditional\_spambots\_4} a presque tout à 100\,\%, géolocalisation comprise (96\,\%).
+\item Les humains sont entre les deux : bannière 91\,\%, géolocalisation 62\,\%, URL 36\,\%.
+\item Un modèle entraîné sur certaines campagnes risque de ne pas reconnaître une signature nouvelle : c'est
+l'objet de la section~\ref{sec:gen}.
+\end{itemize}
+
+\subsection{Corrélations}
+
+\fig[0.82\textwidth]{f10_corr.png}{Corrélations de Spearman entre les 21 variables du modèle final.\label{fig:corr}}
+
+\analyse
+\begin{itemize}
+\item Les fortes corrélations viennent des définitions : \code{favourites\_count} et \code{favourites\_per\_tweet},
+\code{listed\_count} et \code{listed\_per\_1k\_followers}, \code{desc\_len} et \code{has\_description}.
+\item Aucune variable n'est retirée : les arbres gèrent les variables corrélées et la régression logistique est régularisée.
+\end{itemize}
+
+\subsection{Les tweets}
+
+\fig[0.85\textwidth]{f11_tweet_coverage.png}{Comptes ayant des tweets dans la version diffusée, par groupe.\label{fig:coverage}}
+
+\analyse
+\begin{itemize}
+\item Seuls \textbf{1\,083 humains sur 3\,474 (31\,\%)} ont des tweets (2,84\,M au lieu des 8,4\,M annoncés),
+et \code{traditional\_spambots\_2/3/4} n'en ont aucun.
+\item Ajouter les tweets au modèle principal créerait une nouvelle fuite : « pas de tweets » désignerait certains groupes.
+\end{itemize}
+\decision{Le modèle principal utilise \textbf{le profil seul}. Les tweets font l'objet d'une expérience séparée sur
+les 6\,995 comptes qui en ont (section~\ref{sec:rq3}). Au plus 50 tweets par compte sont lus, par blocs de 500\,000
+lignes (\en{chunks}), résumés en 12 variables et mis en cache.}
+
+\fig{f12_tweet_behaviour.png}{Comportement de publication par groupe (50 tweets par compte au plus, sans valeurs extrêmes).\label{fig:tweets}}
+
+\analyse
+\begin{itemize}
+\item Les bots sont \textbf{monotones} : aucun groupe de bots ne retweete (humains : 24\,\% en médiane) et le bot médian
+publie depuis une seule application (humains : 2).
+\item Chaque campagne a son style : \code{traditional\_spambots\_1} met un lien dans chaque tweet et a les heures de
+publication les plus régulières ; \code{social\_spambots\_2} répond beaucoup (50\,\% de réponses).
+\end{itemize}
+
+% ======================================================================== 5
+\section{Méthodologie}
+
+\subsection{Découpage et validation croisée}
+
+\begin{itemize}
+\item \textbf{Découpage 80/20 stratifié par groupe} (graine 42) : 8\,813 comptes d'entraînement, 2\,204 de test.
+Le test n'est utilisé \textbf{qu'une seule fois}, à la fin.
+\item \textbf{Validation croisée à 5 plis} (\en{StratifiedKFold}) sur l'entraînement, stratifiée par groupe,
+avec les \textbf{mêmes plis} pour tous les modèles.
+\item \textbf{Recherche de grille} (\en{GridSearchCV}) avec le F1 comme critère.
+\end{itemize}
+
+\fig{f13_split.png}{(a) Part de chaque groupe dans l'entraînement et le test ; (b) part de bots dans chaque pli.\label{fig:split}}
+
+\analyse
+\begin{itemize}
+\item La stratification par groupe conserve la composition exacte : même les 100 comptes de
+\code{traditional\_spambots\_2} sont répartis 80/20.
+\item Chaque pli contient 68,5\,\% de bots, comme l'ensemble : les scores des plis sont comparables.
+\end{itemize}
+
+\subsection{Choix des variables}\label{sec:featsets}
+
+Les deux suspects de la section~3 (âge du compte, bannière) sont testés en validation croisée, jamais sur le test.
+
+\fig{f14_featsets.png}{(a) F1 en validation croisée selon le jeu de variables ; (b) \en{social spambots} jamais vus détectés, avec et sans âge.\label{fig:featsets}}
+
+\analyse
+\begin{itemize}
+\item Retirer l'âge ne coûte que \textbf{0,0006 de F1} (0,9902 $\rightarrow$ 0,9896), moins que l'écart entre plis ($\pm$0,002).
+Retirer la bannière ne coûte presque rien (0,9899).
+\item Mais avec l'âge, le modèle ne détecte que \textbf{15\,\%} des \en{social spambots} jamais vus, contre \textbf{23\,\%}
+sans : il apprenait les années de création des campagnes.
+\end{itemize}
+\decision{Les deux variables d'âge sont retirées : le modèle final utilise \textbf{21 variables}. La bannière est gardée
+et surveillée avec SHAP.}
+
+\subsection{Modèles et prétraitement}
+
+\begin{table}[H]
+\centering\small
+\caption{Modèles comparés, grilles explorées et configuration retenue.}
+\label{tab:grid}
+\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X@{}}
+\toprule
+Modèle & Grille & Retenu \\
+\midrule
+Logistic Regression & $C \in \{0{,}01;\ 0{,}1;\ 1;\ 10\}$ & $C = 0{,}1$ \\
+Random Forest & 300 arbres ; profondeur $\in$ \{libre, 15\} ; \code{min\_samples\_leaf} $\in$ \{1, 3\} & profondeur 15, feuille $\geq 1$ \\
+LightGBM & arbres $\in$ \{300, 600\} ; \en{learning rate} $\in$ \{0,03 ; 0,1\} ; feuilles $\in$ \{15, 31\} & 600 arbres ; 0,1 ; 15 feuilles \\
+MLP & couches $\in$ \{(32), (64, 32)\} ; $\alpha \in \{10^{-4}, 10^{-2}\}$ ; arrêt précoce & (64, 32) ; $\alpha = 10^{-4}$ \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{itemize}
+\item La régression logistique et le MLP reçoivent \code{log1p} puis \en{StandardScaler} dans un \en{Pipeline} :
+les compteurs vont de 0 à plusieurs millions. Les arbres n'ont besoin d'aucun prétraitement.
+\item Le déséquilibre est traité par \code{class\_weight="balanced"}, \textbf{sans SMOTE} : la classe minoritaire est
+ici humaine, et des humains synthétiques n'apportent rien à un modèle qui dépasse déjà 98\,\% de rappel.
+\end{itemize}
+
+\fig[0.9\textwidth]{f16_grid.png}{F1 moyen en validation croisée pour chaque combinaison de la grille LightGBM.\label{fig:grid}}
+
+\analyse
+\begin{itemize}
+\item Toutes les combinaisons donnent un F1 entre 0,9893 et 0,9899 : LightGBM est \textbf{insensible} à ses réglages ici.
+\item Le réglage retenu (600 arbres, \en{learning rate} 0,1, 15 feuilles) est le meilleur de peu.
+\end{itemize}
+
+% ======================================================================== 6
+\section{Résultats supervisés}
+
+\subsection{Comparaison en validation croisée}
+
+\begin{table}[H]
+\centering\small
+\caption{Validation croisée à 5 plis sur l'entraînement (moyenne $\pm$ écart-type ; temps de la recherche de grille).}
+\label{tab:models}
+\begin{tabular}{@{}lcccccr@{}}
+\toprule
+Modèle & F1 & Précision & Rappel & ROC-AUC & Accuracy & Temps \\
+\midrule
+Dummy (toujours « bot ») & 0,813 & 0,685 & 1,000 & 0,500 & 0,685 & -- \\
+Logistic Regression & 0,9839 $\pm$ 0,0024 & 0,9847 & 0,9831 & 0,9950 & 0,9780 & 2\,s \\
+MLP & 0,9860 $\pm$ 0,0018 & 0,9842 & \textbf{0,9879} & 0,9971 & 0,9808 & 24\,s \\
+Random Forest & 0,9893 $\pm$ 0,0019 & 0,9930 & 0,9856 & \textbf{0,9972} & 0,9854 & 47\,s \\
+\textbf{LightGBM} & \textbf{0,9899 $\pm$ 0,0019} & \textbf{0,9932} & 0,9866 & 0,9970 & \textbf{0,9862} & 37\,s \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\fig{f15_models.png}{(a) F1 de chaque pli (trait : moyenne) ; (b) ROC-AUC moyenne ; (c) temps de la recherche de grille (dépend de la charge de la machine).\label{fig:models}}
+
+\analyse
+\begin{itemize}
+\item \textbf{Le modèle trivial obtient déjà F1 = 0,813}, avec un rappel de 100\,\% mais une ROC-AUC de 0,5 : il accuse
+tous les humains. Le F1 seul ne suffit pas ; nous suivons aussi la ROC-AUC et la part d'humains bien classés.
+\item \textbf{LightGBM et Random Forest sont à égalité} (écart 0,0006, inférieur à l'écart-type entre plis).
+\item Ensembles d'arbres, puis MLP, puis modèle linéaire : la régression logistique ne peut pas combiner
+« peu de likes \emph{et} beaucoup d'abonnements » sans interactions explicites.
+\end{itemize}
+\decision{LightGBM est retenu : meilleur F1 moyen, rapide, et compatible avec l'explication exacte \en{TreeExplainer} de SHAP.}
+
+\subsection{Courbes ROC, précision–rappel et matrices de confusion}
+
+\fig{f17_roc_pr.png}{Courbes ROC (a) et précision–rappel (b) des quatre modèles sur le test (vues agrandies).\label{fig:roc}}
+
+\fig{f18_confusions.png}{Matrices de confusion des quatre modèles sur le test (2\,204 comptes, seuil 0,5). FP : humain signalé ; FN : bot manqué.\label{fig:cms}}
+
+\analyse
+\begin{itemize}
+\item Les quatre modèles ont une ROC-AUC supérieure à 0,994 sur le test et des courbes presque confondues : la séparation
+est facile \emph{à l'intérieur} des groupes connus.
+\item Les erreurs se répartissent différemment : la régression logistique signale 18 humains et manque 26 bots, le MLP
+signale 15 humains ; Random Forest et LightGBM n'en signalent que 6.
+\item LightGBM offre le meilleur compromis : \textbf{6 humains signalés à tort} et \textbf{21 bots manqués}.
+\end{itemize}
+
+\subsection{Courbe d'apprentissage}
+
+\fig[0.7\textwidth]{f19_learning.png}{Courbe d'apprentissage de LightGBM (F1 selon la taille de l'entraînement, validation croisée).\label{fig:learning}}
+
+\analyse
+\begin{itemize}
+\item Le F1 de validation monte de 0,982 à 0,990 puis plafonne dès 3\,000 comptes : ajouter des comptes \emph{des mêmes
+groupes} n'apporterait presque rien.
+\item Le F1 d'entraînement vaut 1 (les arbres mémorisent), mais l'écart avec la validation reste de l'ordre de 0,01.
+\item Pour progresser, il faut de la \textbf{diversité} (de nouvelles campagnes), pas du volume (section~\ref{sec:gen}).
+\end{itemize}
+
+\subsection{Test final}
+
+\begin{table}[H]
+\centering\small
+\caption{LightGBM : validation croisée et test (utilisé une seule fois).}
+\label{tab:test}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Métrique & Validation croisée & Test & Objectif (BNF1) \\
+\midrule
+F1 & 0,9899 & \textbf{0,9910} & $\geq$ 0,90 \\
+Précision & 0,9932 & 0,9960 & \\
+Rappel & 0,9866 & 0,9861 & \\
+ROC-AUC & 0,9970 & \textbf{0,9965} & $\geq$ 0,95 \\
+Accuracy & 0,9862 & 0,9877 & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\analyse
+\begin{itemize}
+\item Test et validation croisée sont presque identiques : le score est fiable.
+\item \textbf{Le critère BNF1 est atteint avec une large marge.}
+\end{itemize}
+
+\subsection{Choix du seuil de décision}
+
+\fig{f20_threshold.png}{(a) Précision, rappel, F1 et nombre d'humains signalés (pointillés, axe de droite) selon le seuil ; (b) probabilités prédites sur le test (échelle log).\label{fig:threshold}}
+
+\analyse
+\begin{itemize}
+\item Les probabilités sont très tranchées (b) : presque tous les comptes reçoivent un score proche de 0 ou de 1.
+\item Le F1 reste à 0,99 sur toute la plage ; le nombre d'humains signalés vaut 6 entre 0,2 et 0,7.
+\item Le seuil par défaut de 0,5 est conservé : le monter à 0,9 n'épargne qu'un humain et fait manquer 3 bots de plus.
+\end{itemize}
+
+\subsection{Résultats par groupe}
+
+\fig{f21_pergroup.png}{Part de comptes bien classés par groupe sur le test (n : comptes du groupe dans le test).\label{fig:pergroup}}
+
+\analyse
+\begin{itemize}
+\item \textbf{Tous les groupes dépassent 94\,\%.} Les plus difficiles sont \code{social\_spambots\_3} (94,6\,\%),
+\code{social\_spambots\_1} (95,5\,\%) et \code{traditional\_spambots\_3} (96,3\,\%) ; 99,1\,\% des humains sont bien classés.
+\item Un type de bot \textbf{présent à l'entraînement} est bien reconnu. La vraie question est celle des bots absents.
+\end{itemize}
+
+% ======================================================================== 7
+\section{Généralisation à des bots jamais vus}\label{sec:gen}
+
+\subsection{Sans social spambots à l'entraînement (Q2)}
+
+\textbf{Principe :} le modèle est réentraîné sur les humains et les quatre groupes de \en{traditional spambots}, puis évalué
+sur les 4\,912 \en{social spambots} et sur les humains du test.
+
+\fig{f22_generalisation.png}{(a) \en{Social spambots} jamais vus détectés ; (b) probabilités qu'ils reçoivent, comparées aux humains.\label{fig:gen}}
+
+\textbf{Résultat :}
+\begin{itemize}
+\item \textbf{23,4\,\% seulement sont détectés}, contre 95 à 99\,\% lorsqu'ils sont vus. Les humains restent bien classés
+(99,3\,\%) : le modèle ne répond pas « humain » à tout, il \textbf{ne reconnaît pas} ces bots.
+\item L'écart entre campagnes est fort : 65\,\% pour la campagne politique, 29\,\% pour Amazon et \textbf{11\,\%} pour les
+applications. La figure (b) montre que la plupart de ces bots reçoivent un score proche de 0, comme des humains.
+\item Ce résultat reproduit le \textbf{changement de paradigme} de Cresci et al.~\cite{cresci2017} : un détecteur
+entraîné sur des bots anciens est presque aveugle aux \en{social spambots}.
+\end{itemize}
+
+\subsection{Leave-one-group-out}
+
+\textbf{Principe :} chaque groupe de bots est retiré à tour de rôle de l'entraînement, puis testé.
+
+\fig{f23_logo.png}{(a) Bots du groupe retiré détectés ; (b) humains du test bien classés dans chaque expérience.\label{fig:logo}}
+
+\textbf{Résultat :}
+\begin{itemize}
+\item Certains groupes sont « couverts » par les autres : \code{traditional\_spambots\_2} (99\,\%), \code{social\_spambots\_2}
+(99\,\%), \code{social\_spambots\_1} (96\,\%), \code{traditional\_spambots\_1} (93\,\%).
+\item Trois groupes sont \textbf{réellement nouveaux} : \code{social\_spambots\_3} (56\,\%), \code{traditional\_spambots\_3}
+(38\,\%) et \code{traditional\_spambots\_4} (\textbf{19\,\%} : profils entièrement remplis, d'apparence humaine).
+\item Les humains restent bien classés dans toutes les expériences (99,0 à 99,4\,\%).
+\item \textbf{Un détecteur ne vaut que par la diversité des bots vus à l'entraînement.}
+\end{itemize}
+
+% ======================================================================== 8
+\section{Extensions}
+
+\subsection{Classification multi-classe}
+
+Le même LightGBM est entraîné à reconnaître trois classes : humain, \en{social spambot}, \en{traditional spambot}.
+
+\fig{f24_multiclass.png}{(a) Matrice de confusion normalisée par ligne (\%) ; (b) précision, rappel et F1 par classe (test).\label{fig:multi}}
+
+\analyse
+\begin{itemize}
+\item \textbf{F1 macro = 0,985}, en validation croisée ($\pm$0,003) comme sur le test.
+\item F1 par classe : \en{traditional spambot} 0,988, \en{social spambot} 0,987, humain 0,979.
+\item La précision la plus basse est celle des humains (97,0\,\%) : les rares erreurs sont des bots pris pour des humains.
+Chaque type de bot laisse une empreinte distincte dans le profil.
+\end{itemize}
+
+\subsection{Profil ou tweets ? (Q3)}\label{sec:rq3}
+
+\textbf{Principe :} comparaison sur les 6\,995 comptes qui ont des tweets (dont 1\,083 humains), avec les mêmes plis et
+le même modèle ; trois jeux de variables.
+
+\fig{f25_rq3.png}{Profil seul, tweets seuls et profil + tweets : F1 et ROC-AUC en validation croisée, \en{social spambots} jamais vus détectés et humains du test bien classés.\label{fig:rq3}}
+
+\textbf{Résultat :}
+\begin{itemize}
+\item \textbf{Sur les groupes connus, le profil suffit} : F1 0,991 ; profil + tweets fait un peu mieux (0,993) ; les tweets
+seuls sont légèrement en retrait (0,987).
+\item \textbf{Le test de généralisation ne fonctionne pas sur ce sous-ensemble.} Les seuls bots non sociaux qui ont des tweets
+sont ceux de \code{traditional\_spambots\_1} : le modèle apprend « humains contre une campagne de 2010 » et ne reconnaît
+presque aucun \en{social spambot} (0,04\,\% avec le profil, 12\,\% avec les tweets seuls).
+\item Conclusion : sur les bots connus, le gain des tweets est faible ; sur les bots nouveaux, les données ne permettent
+pas de conclure, faute de groupes de bots variés ayant des tweets.
+\end{itemize}
+
+% ======================================================================== 9
+\section{Interprétabilité avec SHAP (Q1)}
+
+SHAP~\cite{shap} attribue à chaque variable sa contribution à chaque prédiction. Pour LightGBM, \en{TreeExplainer}
+calcule ces valeurs exactement.
+
+\begin{figure}[H]\centering
+\begin{subfigure}{0.48\textwidth}\centering\includegraphics[width=\linewidth]{f26a_shap_bar.png}\caption{Importance moyenne $|$SHAP$|$}\end{subfigure}\hfill
+\begin{subfigure}{0.5\textwidth}\centering\includegraphics[width=\linewidth]{f26b_shap_beeswarm.png}\caption{Sens de l'effet (un point = un compte)}\end{subfigure}
+\caption{Importance globale des variables sur le test.\label{fig:shap}}
+\end{figure}
+
+\analyse
+\begin{itemize}
+\item \textbf{Les likes dominent} : \code{favourites\_per\_tweet} (5,16) et \code{favourites\_count} (3,63), puis
+\code{statuses\_count} (2,37), \code{friends\_count} (1,40) et \code{has\_banner} (1,13).
+\item Sens (b) : peu de likes (points bleus) poussent fortement vers « bot » ; peu de tweets aussi.
+\item \code{has\_banner} n'est que 5\textsuperscript{e} : utilisée, mais non dominante malgré son effet d'époque.
+\end{itemize}
+
+\fig{f27_dependence.png}{Dépendance SHAP de quatre variables (bleu : humain, rouge : bot). Au-dessus de 0, la variable pousse vers « bot ».\label{fig:dep}}
+
+\analyse
+\begin{itemize}
+\item Likes (a) : effet à seuil. Moins de 10 likes environ pousse vers « bot » ; au-delà de 100, la variable pousse fortement vers « humain ».
+\item Abonnements (c) : au-delà de 300 environ, la variable pousse vers « bot » ; nombre de tweets (d) : l'inverse.
+\item Le ratio abonnés/abonnements (b) a des effets faibles (entre $-2$ et $+1$).
+\item Ces relations sont non linéaires et à seuil, ce qui explique l'avantage des arbres sur la régression logistique.
+\end{itemize}
+
+\begin{figure}[H]\centering
+\begin{subfigure}{0.49\textwidth}\centering\includegraphics[width=\linewidth]{f28a_waterfall_bot.png}\caption{Un \en{social spambot} du test}\end{subfigure}\hfill
+\begin{subfigure}{0.49\textwidth}\centering\includegraphics[width=\linewidth]{f28b_waterfall_human.png}\caption{Un humain du test}\end{subfigure}
+\caption{Explication de deux prédictions individuelles (log-odds ; rouge : vers « bot », bleu : vers « humain »).\label{fig:waterfall}}
+\end{figure}
+
+\analyse
+\begin{itemize}
+\item Chaque prédiction se lit comme une somme : on part du score moyen $E[f(X)]$ et chaque variable ajoute ou retire sa part.
+\item Le spambot (a) est trahi par zéro like, 44 tweets seulement, ni bannière ni localisation ; l'humain (b) est reconnu
+par ses 113 likes et ses 634 tweets.
+\item C'est cette explication que l'application affiche pour tout compte saisi (exigence BF8).
+\end{itemize}
+
+% ======================================================================== 10
+\section{Analyse des erreurs}
+
+\fig{f29_errors.png}{(a) Position des humains signalés à tort parmi les humains du test ; (b) bots manqués par groupe (manqués / bots du groupe dans le test).\label{fig:errors}}
+
+\analyse
+\begin{itemize}
+\item \textbf{6 faux positifs sur 695 humains (0,9\,\%).} Tous sont à gauche du nuage (a) : ils ne « likent » jamais ou
+presque (5 likes au plus), et la plupart n'ont pas de bannière ; sur les variables les plus fortes du modèle, ils ressemblent à des bots.
+\item \textbf{21 bots manqués} sur 1\,509 : surtout \code{social\_spambots\_1} (9) et \code{social\_spambots\_3} (5), les plus « humains ».
+\item Conséquence éthique (BNF7) : un score élevé justifie une \textbf{revue humaine}, jamais une suspension automatique.
+\end{itemize}
+
+% ======================================================================== 11
+\section{Application de démonstration}
+
+L'application Streamlit (\code{app/streamlit\_app.py}) expose le modèle final.
+
+\begin{figure}[H]\centering
+\begin{subfigure}{0.49\textwidth}\centering\includegraphics[width=\linewidth]{demo_human.png}\caption{Exemple « humain typique » : 0,0\,\%}\end{subfigure}\hfill
+\begin{subfigure}{0.49\textwidth}\centering\includegraphics[width=\linewidth]{demo_bot_full.png}\caption{Exemple « \en{social spambot} » : 100\,\%}\end{subfigure}
+\caption{L'application : saisie d'un profil, probabilité, verdict et explication SHAP (valeurs inventées).\label{fig:demo}}
+\end{figure}
+
+\begin{itemize}
+\item \textbf{Entrée} : formulaire en trois blocs (activité, profil, réglages) et trois exemples aux valeurs inventées
+(humain, \en{social spambot}, \en{traditional spambot}).
+\item \textbf{Traitement} : les champs bruts passent par \code{build\_profile\_features}, la même fonction que le notebook :
+aucun écart entre entraînement et utilisation.
+\item \textbf{Sortie} : probabilité « bot », verdict au seuil de 50\,\%, graphique SHAP des variables décisives.
+\end{itemize}
+
+\begin{table}[H]
+\centering\small
+\caption{Scénarios testés dans l'application (scores mesurés).}
+\begin{tabular}{@{}lr@{}}
+\toprule
+Profil saisi & Probabilité « bot » \\
+\midrule
+Humain typique (1\,300 likes, bannière, géolocalisation) & 0,0\,\% \\
+Type \en{social spambot} (0 like, pas de bannière) & 100\,\% \\
+Type \en{traditional spambot} (950 abonnements, 0 like, lien dans la bio) & 100\,\% \\
+Même \en{social spambot} avec 30 likes & 0,1\,\% \\
+Humain typique avec 0 like & 85,7\,\% \\
+Humain typique avec 0 like et sans bannière & 98,7\,\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\analyse
+\begin{itemize}
+\item Les trois exemples sont classés sans hésitation, et SHAP désigne les mêmes variables que l'analyse globale.
+\item \textbf{La démonstration montre aussi la limite} : 30 likes suffisent à faire passer un bot pour un humain, et un
+humain qui ne « like » jamais est signalé. Le modèle s'appuie fortement sur une variable facile à manipuler.
+\end{itemize}
+
+% ======================================================================== 12
+\section{Synthèse et discussion}
+
+\begin{table}[H]
+\centering\small
+\caption{Réponses aux questions de recherche.}
+\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}X@{}}
+\toprule
+Question & Réponse \\
+\midrule
+Q1. Variables utiles & Likes donnés (par tweet et au total ; médiane 0--1 chez tous les bots), nombre de tweets, abonnements, bannière. \\
+Q2. Simples $\rightarrow$ sophistiqués & \textbf{Non, en grande partie} : entraîné sur les \en{traditional spambots}, le modèle ne détecte que 23\,\% des \en{social spambots} (11\,\% pour les applications), contre 95--99\,\% lorsqu'ils sont vus. \\
+Q3. Profil ou tweets & Le profil suffit pour les bots connus (F1 0,991 ; 0,993 avec les tweets). Pour les bots nouveaux, le sous-ensemble avec tweets est trop étroit pour conclure. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[H]
+\centering\small
+\caption{Décisions principales du projet.}
+\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X@{}}
+\toprule
+& Décision & Justification \\
+\midrule
+D1 & Version complète du \en{Bot Repository} au lieu de Kaggle & Kaggle n'a que 2 groupes : Q2 impossible \\
+D2 & 26 colonnes supprimées, dont les dates de collecte & Année de collecte = 100\,\% d'accuracy seule \\
+D3 & Âge du compte retiré & $-$0,0006 de F1, mais 15\,\% $\rightarrow$ 23\,\% sur les bots jamais vus \\
+D4 & Profil seul pour le modèle principal & 69\,\% des humains n'ont pas de tweets \\
+D5 & \code{class\_weight}, sans SMOTE & Rappel déjà $>$ 98\,\% ; minorité humaine \\
+D6 & LightGBM & Meilleur F1 moyen, rapide, SHAP exact \\
+D7 & Même code de variables pour le notebook et l'application & Pas d'écart entraînement / utilisation \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{Limites.}
+\begin{itemize}
+\item Les données datent de 2009--2016 ; Twitter est devenu X et les bots ont évolué.
+\item La proportion de 68,5\,\% de bots est artificielle : sur une population à majorité humaine, la précision réelle serait plus faible.
+\item Chaque groupe vient d'une période et d'une procédure différentes : le score intra-groupes est optimiste, d'où
+l'importance des expériences de généralisation.
+\item Le modèle dépend fortement des likes, une variable facile à manipuler.
+\item Le texte des tweets (TF-IDF, DistilBERT) n'est pas exploité : seulement des statistiques de comportement.
+\end{itemize}
+
+% ======================================================================== 13
+\section{Conclusion}
+
+Nous avons construit un pipeline complet sur huit groupes de Cresci-2017 : nettoyage de trois formats de date et de
+plusieurs codages de valeurs manquantes, suppression de 26 colonnes dont cinq fuites, 21 variables de profil et 12 de
+tweets, quatre modèles comparés en validation croisée, un test final unique, des explications SHAP et une application de
+démonstration.
+
+LightGBM atteint \textbf{F1 = 0,991 et ROC-AUC = 0,9965} sur le test, bien au-delà du critère du cahier des charges.
+Ce score est cependant \emph{facile} : la mesure qui compte est la détection de bots nouveaux, où le modèle reste très
+limité (23\,\%). Retirer les variables qui encodent l'époque (âge du compte) améliore cette généralisation ; la principale
+piste reste d'entraîner sur des campagnes plus variées.
+
+\begin{table}[H]
+\centering\small
+\caption{Couverture du cahier des charges.}
+\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}Xc@{}}
+\toprule
+Réf. & Exigence & Statut \\
+\midrule
+BF1--BF4 & Fusion, nettoyage, variables, visualisations & \checkmark \\
+BF5 & Quatre modèles et recherche de grille & \checkmark \\
+BF6 & Métriques globales et par groupe & \checkmark \\
+BF7--BF8 & Probabilité et explication SHAP & \checkmark \\
+BF9 & Interface Streamlit & \checkmark \\
+-- & Généralisation sans \en{social spambots} (+ \en{leave-one-group-out}) & \checkmark \\
+-- & Multi-classe (option) & \checkmark \\
+-- & Tweets (option) & partiel \\
+BNF1 & F1 0,991 et ROC-AUC 0,9965 sur le test & \checkmark \\
+BNF2 & Graine 42, \code{requirements.txt} figé & \checkmark \\
+BNF7 & Analyse des faux positifs & \checkmark \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{Propositions de mise à jour du cahier des charges.}
+\begin{enumerate}
+\item \textbf{Source} (§5.1) : citer le \en{Bot Repository} (version complète) et sa licence « recherche uniquement », au lieu de Kaggle (2 groupes).
+\item \textbf{Volumes} (§5.2) : \code{traditional\_spambots\_3} compte 403 comptes ; seuls 1\,083 humains ont des tweets (2,84\,M).
+\item \textbf{Fuites} (§5.4, §10) : ajouter la date de collecte, la date de création, la bannière et les différences de format entre groupes.
+\item \textbf{Critère BNF1} : trop facile ici (le modèle trivial a F1 = 0,813). Ajouter un critère de généralisation et
+un taux maximal de faux positifs.
+\item \textbf{SMOTE} (§7.4) : inutile ; \code{class\_weight} suffit.
+\item \textbf{Protocole} : ajouter le \en{leave-one-group-out}.
+\item \textbf{Forme} : la numérotation passe de la section 10 à la section 15.
+\end{enumerate}
+
+\textbf{Perspectives} : exploiter le texte des tweets (TF-IDF, DistilBERT), utiliser des jeux plus récents
+(TwiBot-20/22) et entraîner sur davantage de campagnes.
+
+\textbf{Reproductibilité.} Python 3.12 ; pandas 3.1, scikit-learn 1.10, LightGBM 4.7, SHAP 0.54, Streamlit 1.68.
+Graine 42. Notebook \code{notebooks/fake\_account\_detection.ipynb}, modèle \code{models/best\_model.joblib},
+figures \code{report/make\_figures\_full.py}. Les données brutes ne sont pas redistribuées (licence).
+
+% ======================================================================== bibliographie
+{\small
+\begin{thebibliography}{9}
+\bibitem{cresci2017} S.~Cresci, R.~Di~Pietro, M.~Petrocchi, A.~Spognardi, M.~Tesconi. The paradigm-shift of social spambots: Evidence, theories, and tools for the arms race. \emph{WWW '17 Companion}, p.~963--972, 2017.
+\bibitem{repo} Bot Repository, Observatory on Social Media, Indiana University. \url{https://botometer.osome.iu.edu/bot-repository/}
+\bibitem{lightgbm} G.~Ke et al. LightGBM: A highly efficient gradient boosting decision tree. \emph{NeurIPS} 30, 2017.
+\bibitem{shap} S.~M.~Lundberg, S.-I.~Lee. A unified approach to interpreting model predictions. \emph{NeurIPS} 30, 2017.
+\bibitem{rf} L.~Breiman. Random forests. \emph{Machine Learning}, 45(1):5--32, 2001.
+\bibitem{sklearn} F.~Pedregosa et al. Scikit-learn: Machine learning in Python. \emph{JMLR}, 12:2825--2830, 2011.
+\bibitem{leak} S.~Kaufman, S.~Rosset, C.~Perlich, O.~Stitelman. Leakage in data mining: Formulation, detection, and avoidance. \emph{ACM TKDD}, 6(4), 2012.
+\bibitem{crisp} P.~Chapman et al. \emph{CRISP-DM 1.0: Step-by-step data mining guide}, 2000.
+\end{thebibliography}}
+
+\end{document}
