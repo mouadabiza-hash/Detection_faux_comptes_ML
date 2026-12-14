@@ -1,0 +1,52 @@
+{
+  "model": "LightGBM",
+  "settings": {
+    "learning_rate": "0.1",
+    "n_estimators": "600",
+    "num_leaves": "15"
+  },
+  "features": [
+    "statuses_count",
+    "followers_count",
+    "friends_count",
+    "favourites_count",
+    "listed_count",
+    "default_profile",
+    "default_profile_image",
+    "geo_enabled",
+    "profile_use_background_image",
+    "has_url",
+    "has_location",
+    "has_banner",
+    "has_description",
+    "desc_len",
+    "desc_has_url",
+    "name_len",
+    "screen_name_len",
+    "screen_name_digits",
+    "followers_friends_ratio",
+    "favourites_per_tweet",
+    "listed_per_1k_followers"
+  ],
+  "threshold": 0.5,
+  "cv_f1": 0.9899,
+  "test": {
+    "F1": 0.991,
+    "Precision": 0.996,
+    "Recall": 0.9861,
+    "ROC-AUC": 0.9965,
+    "Accuracy": 0.9877
+  },
+  "generalisation_social_recall": 0.2341,
+  "groups": [
+    "genuine_accounts",
+    "social_spambots_1",
+    "social_spambots_2",
+    "social_spambots_3",
+    "traditional_spambots_1",
+    "traditional_spambots_2",
+    "traditional_spambots_3",
+    "traditional_spambots_4"
+  ],
+  "random_state": 42
+}

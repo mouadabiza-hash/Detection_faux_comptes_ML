@@ -29,13 +29,12 @@ report/rapport.pdf                       final report in French, 25 pages, 30 fi
 report/make_figures_full.py              re-runs the notebook and draws report/figures/full/*.png
 presentation/presentation.pptx           defence slides (PowerPoint, speaker notes in French)
 presentation/script_soutenance.pdf       roles, timing (10 min + 5 min demo) and speaking script
-report/old/, presentation/old/           first versions (two-column report, Beamer slides)
-data/raw/cresci-2017/                    the dataset (not to be redistributed, see below)
-data/processed/                          numeric features only (no names, no texts)
-notebooks/archive_2_groups/              first version on 2 groups (Kaggle copy), kept for reference
+data/                                    not in the repository: download it yourself (see below)
 ```
 
 ## Run it
+
+The demo app works right after cloning (the trained model is in `models/`). The notebook needs the data (see below).
 
 ```powershell
 py -3.12 -m venv .venv
@@ -69,4 +68,3 @@ cd presentation; pdflatex script_soutenance.tex; cd ..
 
 Cresci et al., *The paradigm-shift of social spambots*, WWW 2017 Companion. Released by IIT-CNR **for research purposes
 only**; redistribution must keep the archive's READ.ME disclaimer. Do not publish the raw data with this project.
-# Detection_faux_comptes_ML

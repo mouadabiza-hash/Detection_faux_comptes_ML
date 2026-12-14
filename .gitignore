@@ -1,0 +1,19 @@
+# Python
+.venv/
+__pycache__/
+.ipynb_checkpoints/
+
+# Data: Cresci-2017 is licensed for research only and must not be redistributed
+data/
+
+# Superseded versions (contain the excluded group or raw account rows)
+notebooks/archive_2_groups/
+report/old/
+presentation/old/
+
+# LaTeX and Office temporary files
+*.aux
+*.log
+*.out
+*.toc
+~$*
