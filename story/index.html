@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fake account hunt</title>
+<meta name="claude:search" content="An anime-style visual novel in two episodes about detecting fake social media accounts with eight groups of the Cresci-2017 dataset. Episode 1 explains the data: groups, formats, leakage, creation batches, features and tweets; a guide character, a disguised bot and a leakage ghost talk while panels show the real numbers. Press Next to advance, like a slideshow or story mode.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600&family=M+PLUS+Rounded+1c:wght@800&display=swap">
+<style>
+:root{color-scheme:light dark;
+--sky1:light-dark(#5fb8ef,#0f1a3a);--sky2:light-dark(#d9f1ff,#2a2f63);
+--far:light-dark(#a9d6f2,#25305e);--near:light-dark(#7fb6dd,#1a2247);
+--ink:#1b1f3a;--paper:#ffffff;--pink:#ff4f86;--pink2:#ffd0df;--sun:#c9a227;--blue:#2f7de1;--red:#e8364f;--mint:#2fbf8f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--sky1);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow:hidden}
+#stage{position:relative;height:100%;overflow:hidden;background:linear-gradient(var(--sky1),var(--sky2) 75%)}
+.layer{position:absolute;inset:auto 0 0 0;width:100%;pointer-events:none}
+#city svg{display:block;width:100%;height:auto}
+.cloud{position:absolute;background:#fff;border-radius:99px;opacity:.85;height:26px}
+.cloud::before,.cloud::after{content:"";position:absolute;background:#fff;border-radius:50%}
+.cloud::before{width:44px;height:44px;left:18px;top:-22px}.cloud::after{width:30px;height:30px;left:52px;top:-14px}
+:root[data-theme=dark] .cloud{opacity:.12}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .cloud{opacity:.12}}
+.c1{width:120px;top:12%;left:-140px;animation:drift 48s linear infinite}
+.c2{width:90px;top:24%;left:-140px;animation:drift 66s linear infinite -30s}
+.c3{width:150px;top:6%;left:-160px;animation:drift 80s linear infinite -55s}
+@keyframes drift{to{transform:translateX(calc(100vw + 320px))}}
+#fx{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .3s}
+#fx.on{opacity:1}
+#fx.speed{background:repeating-conic-gradient(from 0deg at 50% 45%,#ffffff00 0deg 4deg,#ffffffaa 4deg 5deg,#ffffff00 5deg 11deg)}
+#fx.danger{background:repeating-conic-gradient(from 0deg at 50% 45%,#e8364f00 0deg 5deg,#e8364f55 5deg 6deg,#e8364f00 6deg 12deg)}
+.spark{position:absolute;width:14px;height:14px;background:var(--sun);clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);animation:tw 1.6s ease-in-out infinite}
+@keyframes tw{50%{transform:scale(.3) rotate(45deg);opacity:.4}}
+
+/* layout */
+#scene{position:absolute;inset:0;display:grid;grid-template-columns:minmax(0,34%) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;padding:14px max(16px,3vw) 14px}
+header{grid-column:1/-1;display:flex;align-items:center;gap:12px;flex-wrap:wrap;z-index:3}
+#ep{font:800 15px "M PLUS Rounded 1c",sans-serif;background:var(--ink);color:#fff;padding:6px 12px;border-radius:99px}
+#dots{display:flex;gap:5px;flex-wrap:wrap}
+#dots i{width:10px;height:10px;border-radius:50%;background:#ffffff99;border:2px solid var(--ink)}
+#dots i.on{background:var(--pink)}#dots i.done{background:var(--ink)}
+#hero{grid-row:2/4;align-self:end;position:relative;z-index:1;height:min(78vh,560px);display:flex;align-items:flex-end;justify-content:center}
+#hero svg{height:100%;max-width:100%;filter:drop-shadow(0 6px 0 #1b1f3a33);animation:bob 3.2s ease-in-out infinite;transform-origin:50% 100%}
+#hero.pop svg{animation:pop .45s cubic-bezier(.3,1.6,.5,1),bob 3.2s ease-in-out .45s infinite}
+@keyframes bob{50%{transform:translateY(-6px)}}
+@keyframes pop{0%{transform:scale(.85) translateY(30px);opacity:0}}
+#panel{grid-row:2;grid-column:2;align-self:center;justify-self:center;width:min(100%,640px);z-index:2;margin-bottom:12px}
+.card{background:var(--paper);border:3px solid var(--ink);border-radius:20px;padding:clamp(14px,2.4vw,24px);box-shadow:8px 8px 0 var(--ink);animation:slide .5s cubic-bezier(.2,1.4,.4,1)}
+@keyframes slide{from{transform:translateY(24px) rotate(-1.5deg);opacity:0}}
+.card h2{font:800 clamp(22px,3.4vw,34px)/1.05 "M PLUS Rounded 1c",sans-serif;margin:0 0 12px}
+.card p{margin:6px 0}
+#box{grid-column:2;grid-row:3;position:relative;z-index:3;background:var(--paper);border:3px solid var(--ink);border-radius:18px;padding:22px 18px 12px;box-shadow:6px 6px 0 var(--ink);min-height:150px;display:flex;flex-direction:column}
+#who{position:absolute;top:-19px;left:18px;font:800 16px "M PLUS Rounded 1c",sans-serif;background:var(--pink);color:#fff;border:3px solid var(--ink);border-radius:12px;padding:2px 14px}
+#who.bot{background:var(--blue)}#who.ghost{background:var(--red)}
+#line{font-size:17px;flex:1;margin:0}
+#line b{color:var(--pink);font-weight:800}
+#line .ch{opacity:0}#line .ch.v{opacity:1}
+nav{display:flex;gap:10px;justify-content:flex-end;align-items:center;margin-top:8px}
+#count{margin-right:auto;font-weight:800;font-size:14px;color:#555b7a}
+button{font:800 16px "M PLUS Rounded 1c",sans-serif;min-height:44px;padding:0 20px;border-radius:14px;border:3px solid var(--ink);background:#fff;color:var(--ink);cursor:pointer;box-shadow:3px 3px 0 var(--ink)}
+button:active{transform:translate(3px,3px);box-shadow:none}
+button:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+#next{background:var(--pink);color:#fff}
+#next .arr{display:inline-block;animation:nudge 1s ease-in-out infinite}
+@keyframes nudge{50%{transform:translateX(4px)}}
+button:disabled{opacity:.4;cursor:default}
+
+/* panel pieces */
+.row{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) auto;gap:10px;align-items:center;margin:8px 0;font-weight:700;font-size:15px}
+.track{height:22px;background:#eef0f7;border-radius:99px;overflow:hidden;border:2px solid var(--ink)}
+.fill{height:100%;background:var(--pink);border-radius:99px;transform-origin:left;animation:grow .9s cubic-bezier(.2,1,.3,1) both}
+.fill.h{background:var(--blue)}.fill.g{background:#b9bfd6}
+@keyframes grow{from{transform:scaleX(0)}}
+.big{font:800 clamp(34px,6vw,56px)/1 "M PLUS Rounded 1c",sans-serif}
+.duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.tile{border:3px solid var(--ink);border-radius:14px;padding:12px;background:#f6f7fc}
+.tile.p{background:var(--pink2)}.tile.b{background:#d6e8ff}.tile.r{background:#ffd9de}.tile.y{background:#fff3c4}
+.tile small{display:block;font-weight:700;color:#4a5070;font-size:13px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font:700 13px Nunito,sans-serif;padding:3px 9px;border-radius:99px;border:2px solid var(--ink);background:#fff;animation:fall .5s both}
+.chip.k{background:#c9f2e2}.chip.t{background:#fff3c4}.chip.d{background:#eceef5;color:#7a8099;text-decoration:line-through}
+@keyframes fall{from{transform:translateY(-14px);opacity:0}}
+.stackbar{display:flex;height:42px;border:3px solid var(--ink);border-radius:12px;overflow:hidden;margin:10px 0;font-weight:800;color:#fff}
+.stackbar div{display:flex;align-items:center;justify-content:center;animation:grow .9s both;transform-origin:left;white-space:nowrap;overflow:hidden}
+.cols{display:flex;align-items:flex-end;gap:6px;height:150px;margin-top:8px}
+.cols .yr{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;height:100%;justify-content:flex-end;font-size:12px;font-weight:800}
+.cols .pair{display:flex;gap:2px;align-items:flex-end;height:120px;width:100%;justify-content:center}
+.cols .pair span{width:42%;border:2px solid var(--ink);border-bottom:0;border-radius:5px 5px 0 0;animation:up .8s cubic-bezier(.2,1.3,.4,1) both;transform-origin:bottom}
+@keyframes up{from{transform:scaleY(0)}}
+.key{display:flex;gap:14px;font-size:13px;font-weight:800;margin-top:6px;flex-wrap:wrap}
+.key i{display:inline-block;width:12px;height:12px;border:2px solid var(--ink);border-radius:3px;margin-right:5px;vertical-align:-1px}
+.vs{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:center;margin:7px 0;text-align:center;font-weight:800}
+.vs .n{font:800 20px "M PLUS Rounded 1c",sans-serif;border-radius:10px;padding:4px;border:2px solid var(--ink)}
+.vs .n.h{background:#d6e8ff}.vs .n.bt{background:var(--pink2)}
+.vs .l{font-size:13px;color:#4a5070;min-width:7.5em}
+.vshead{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;text-align:center;font-weight:800;font-size:14px}
+.vshead span:nth-child(2){min-width:7.5em}
+code{font:700 14px ui-monospace,Consolas,monospace;background:#eef0f7;padding:1px 6px;border-radius:6px;overflow-wrap:anywhere}
+.stamp{display:inline-block;font:800 15px "M PLUS Rounded 1c",sans-serif;color:var(--red);border:3px solid var(--red);border-radius:8px;padding:2px 10px;transform:rotate(-6deg);animation:stamp .4s cubic-bezier(.3,1.8,.5,1) both .5s}
+@keyframes stamp{from{transform:scale(2.4) rotate(-6deg);opacity:0}}
+.files{display:grid;gap:8px}
+.file{display:flex;gap:12px;align-items:center;border:3px solid var(--ink);border-radius:12px;padding:8px 12px;background:#f6f7fc;animation:fall .5s both}
+.file svg{flex:none}
+.file b{display:block}.file small{color:#4a5070;font-weight:700}
+.tl{display:grid;gap:8px;counter-reset:s}
+.tl div{display:flex;gap:10px;align-items:center;font-weight:700}
+.tl span{flex:none;width:30px;height:30px;border-radius:50%;background:var(--pink);color:#fff;border:2px solid var(--ink);display:grid;place-items:center;font:800 14px "M PLUS Rounded 1c",sans-serif}
+.tl div.todo span{background:#fff;color:var(--ink)}
+.title{text-align:center}
+.title .logo{font:800 clamp(36px,7vw,64px)/1 "M PLUS Rounded 1c",sans-serif;color:#fff;-webkit-text-stroke:2px var(--ink);paint-order:stroke fill;text-shadow:5px 5px 0 var(--ink);margin:0}
+.title .sub{display:inline-block;margin-top:14px;font:800 18px "M PLUS Rounded 1c",sans-serif;background:var(--sun);border:3px solid var(--ink);border-radius:12px;padding:4px 14px;transform:rotate(-2deg)}
+.title.card{background:var(--pink)}
+
+@media(max-width:760px){
+ #scene{grid-template-columns:clamp(96px,26vw,170px) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;padding:10px 12px 12px;column-gap:6px}
+ #hero{grid-column:1;grid-row:3;height:clamp(150px,26vh,230px);align-self:end;z-index:4}
+ #panel{grid-column:1/-1;align-self:start;margin-top:8px;max-height:100%;overflow:auto;padding:0 8px 12px 0}
+ #box{grid-column:2;min-height:170px}
+ .card{box-shadow:5px 5px 0 var(--ink)}
+ .row{grid-template-columns:minmax(0,7em) minmax(0,1fr) auto;font-size:14px}
+}
+.epl,.go{margin-left:auto;font:800 14px "M PLUS Rounded 1c",sans-serif;background:#fff;color:var(--ink);border:3px solid var(--ink);border-radius:99px;padding:6px 14px;text-decoration:none;box-shadow:3px 3px 0 var(--ink);min-height:44px;display:inline-flex;align-items:center}
+.go{background:var(--pink);color:#fff;margin:12px 0 0;font-size:17px}
+.epl:focus-visible,.go:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.g5{display:grid;gap:6px;margin-top:8px}.g5r{display:grid;grid-template-columns:5.5em repeat(5,minmax(0,1fr));gap:5px;align-items:center;font-size:13px}
+.g5r span{height:24px;border:2px solid var(--ink);border-radius:6px;animation:fall .4s both}.g5r .tr{background:var(--blue)}.g5r .va{background:var(--pink)}
+.fgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.fighter{display:flex;gap:10px;align-items:center;border:3px solid var(--ink);border-radius:14px;padding:8px;background:#f6f7fc;animation:pop2 .5s cubic-bezier(.3,1.6,.5,1) both}
+.fighter svg{width:52px;height:52px;flex:none}.fighter b{display:block;font-family:"M PLUS Rounded 1c",sans-serif}.fighter small{display:block;font-size:13px;color:#4a5070;font-weight:700;line-height:1.3}
+@keyframes pop2{from{transform:scale(.6);opacity:0}}
+.cm{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:center;text-align:center;font-size:14px}
+.cm div{font:800 clamp(28px,5vw,44px)/1 "M PLUS Rounded 1c",sans-serif;border:3px solid var(--ink);border-radius:14px;padding:14px 6px;animation:pop2 .5s both}
+.cm .ok{background:#c9f2e2}.cm .bad{background:#ffd9de}.cm small{display:block;font:700 13px Nunito,sans-serif}
+@media(max-width:520px){.fgrid{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* ---- professional theme (overrides) ---- */
+:root{--ink:#161a2e;--muted:#5b6178;--line:#dfe3ec;--pink:#e3335e;--pink2:#fde7ed;--blue:#2c6bd6;--sun:#f2b33d;--red:#d93448;--mint:#1f9e78;
+ --sky1:light-dark(#f3f6fb,#0d1320);--sky2:light-dark(#ffffff,#121a2b);--far:light-dark(#e6ebf3,#172036);--near:light-dark(#dbe2ec,#1b2540)}
+body{font-family:Inter,system-ui,sans-serif}
+.cloud,#sparks{display:none}
+#stage{background:linear-gradient(180deg,var(--sky1),var(--sky2))}
+#fx.speed,#fx.danger{background:none}
+#fx.on.danger{box-shadow:inset 0 4px 0 var(--red)}
+#fx.on.speed{box-shadow:inset 0 4px 0 var(--pink)}
+#ep{font:600 13px Inter,sans-serif;background:var(--ink);letter-spacing:0;padding:7px 12px}
+#dots i{width:8px;height:8px;border:0;background:light-dark(#cfd5e1,#3a4560)}
+#dots i.on{background:var(--pink)}#dots i.done{background:light-dark(#8b93aa,#8b93aa)}
+#hero svg{filter:drop-shadow(0 14px 18px rgba(22,26,46,.14));animation:bob 5s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-3px)}}
+.card{border:1px solid var(--line);border-radius:16px;box-shadow:0 18px 40px -18px rgba(22,26,46,.25),0 2px 6px rgba(22,26,46,.05);animation:slide .45s cubic-bezier(.2,.8,.3,1)}
+@keyframes slide{from{transform:translateY(12px);opacity:0}}
+.card h2{font:600 clamp(21px,3vw,30px)/1.1 "Space Grotesk",Inter,sans-serif;letter-spacing:-.01em}
+.card p{color:#2b3047}
+.title.card{background:var(--ink);border-color:var(--ink);text-align:left;padding:clamp(22px,4vw,40px)}
+.title .logo{font:600 clamp(34px,6vw,58px)/1.05 "Space Grotesk",Inter,sans-serif;-webkit-text-stroke:0;text-shadow:none;color:#fff;letter-spacing:-.02em}
+.title .sub{transform:none;background:transparent;color:#fff;border:1px solid #ffffff55;border-radius:99px;font:500 15px Inter,sans-serif;padding:6px 14px}
+.title .sub::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--pink);margin-right:8px;vertical-align:1px}
+#box{border:1px solid var(--line);border-radius:16px;box-shadow:0 18px 40px -20px rgba(22,26,46,.3)}
+#who{font:600 13px Inter,sans-serif;border:0;border-radius:8px;padding:4px 12px;top:-14px}
+#line{font-size:16.5px;line-height:1.55;color:#20243a}
+#line b{color:var(--pink);font-weight:700}
+#count{font-weight:600;color:var(--muted);font-size:13px}
+button{font:600 15px Inter,sans-serif;border:1px solid var(--line);box-shadow:none;border-radius:10px;background:#fff}
+button:hover{border-color:#b9c0d0}
+button:active{transform:none}
+#next{background:var(--ink);border-color:var(--ink);color:#fff}
+#next .arr{animation:none}
+.row{font-weight:500;font-size:14px;color:#2b3047}
+.row>span:last-child{font-weight:600;font-variant-numeric:tabular-nums}
+.track{border:0;background:#eef1f6;height:12px}
+.big{font:600 clamp(30px,5vw,46px)/1 "Space Grotesk",Inter,sans-serif;letter-spacing:-.02em}
+.tile{border:1px solid var(--line);border-radius:12px;background:#f7f8fb}
+.tile.p{background:#fdf0f3;border-color:#f7d2dc}.tile.b{background:#eef4fe;border-color:#d3e1f8}.tile.y{background:#fbf6ea;border-color:#efe2c2}.tile.r{background:#fdeef0;border-color:#f6d0d5}
+.tile small{color:var(--muted);font-weight:500}
+.chip{border:1px solid var(--line);font-weight:500}
+.chip.k{background:#e8f6f0;border-color:#c5e8da}.chip.t{background:#fbf6ea;border-color:#efe2c2}.chip.d{background:#f3f4f7}
+.stackbar{border:0;border-radius:10px;height:34px;font-weight:600;font-size:14px}
+.stamp{transform:none;border:0;border-radius:6px;background:#fde7ea;color:var(--red);font:600 13px Inter,sans-serif;padding:3px 9px;animation:fall .4s both .3s}
+.file{border:1px solid var(--line);border-radius:12px;background:#f7f8fb}
+.fighter{border:1px solid var(--line);border-radius:12px;background:#f7f8fb}
+.fighter b{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600}
+.vs .n{border:0;font:600 18px "Space Grotesk",Inter,sans-serif;font-variant-numeric:tabular-nums}
+.vs .n.h{background:#eef4fe}.vs .n.bt{background:#fdf0f3}
+.vs .l{font-weight:500;color:var(--muted)}
+.vshead{font-weight:600;color:var(--muted);font-size:13px}
+.cm div{border:1px solid var(--line);font-family:"Space Grotesk",Inter,sans-serif;font-weight:600}
+.cm .ok{background:#e8f6f0}.cm .bad{background:#fdeef0}
+.g5r span{border:0;border-radius:4px}
+.cols .pair span{border:0}
+.key i{border:0}
+.tl span{border:0;font:600 13px Inter,sans-serif}
+.tl div.todo span{background:#eef1f6}
+.epl,.go{border:1px solid var(--line);box-shadow:none;font:600 14px Inter,sans-serif;border-radius:10px;background:#fff}
+.go{background:var(--pink);border-color:var(--pink);color:#fff}
+
+/* pro palette for panels */
+:root{--sun:#c9a227}
+.tile[style*="#e6dcff"]{background:#f3f0fa!important;border-color:#e0d9f2}
+.chip[style]{background:#f3f4f7!important}
+.fill{background:var(--blue)}.fill.g{background:#9aa3b8}.fill.h{background:#1f9e78}
+.folder-svg path{stroke:none}
+#hero{filter:none}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="cloud c1"></div><div class="cloud c2"></div><div class="cloud c3"></div>
+  <div id="city" class="layer">
+    <svg viewBox="0 0 1200 220" preserveAspectRatio="none" aria-hidden="true">
+      <path fill="var(--far)" d="M0 220V120h60V80h40v40h50V60h70v60h40V95h60v25h50V40h30V20h20v20h30v80h60V70h80v50h40V90h50v30h70V55h60v65h50V85h60v35h60V65h80v55h30v100z"/>
+      <path fill="var(--near)" d="M0 220V160h90v-30h70v30h40v-50h90v50h60v-20h80v20h40v-60h70v60h70v-40h90v40h50v-30h80v30h60v-50h90v50h40v-20h70v20h50v60z"/>
+    </svg>
+  </div>
+  <div id="fx"></div>
+  <div id="sparks"></div>
+  <div id="scene">
+    <header><span id="ep">Episode 1 · The data</span><div id="dots" aria-hidden="true"></div><a class="epl" href="episode2.html">Episode 2 ▶</a></header>
+    <div id="hero" aria-hidden="true"></div>
+    <div id="panel" aria-live="polite"></div>
+    <div id="box">
+      <span id="who">Aiko</span>
+      <p id="line"></p>
+      <nav><span id="count"></span><button id="back" type="button">Back</button><button id="next" type="button">Next <span class="arr">▶</span></button></nav>
+    </div>
+  </div>
+</div>
+
+<script>
+{
+/* ---------- characters (original designs, inline SVG) ---------- */
+const aiko = mood => `
+<svg viewBox="0 0 220 340" role="img" aria-label="Aiko, data analyst">
+ <defs>
+  <linearGradient id="jk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2e3650"/><stop offset="1" stop-color="#1c2236"/></linearGradient>
+  <linearGradient id="hr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3a2a22"/><stop offset="1" stop-color="#221812"/></linearGradient>
+  <linearGradient id="sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f3d4c0"/><stop offset="1" stop-color="#e8bfa6"/></linearGradient>
+ </defs>
+ <ellipse cx="110" cy="74" rx="22" ry="20" fill="url(#hr)"/>
+ <path d="M34 340c4-62 30-96 76-100 46 4 72 38 76 100z" fill="url(#jk)"/>
+ <path d="M92 236l18 44 18-44c-6-3-12-4-18-4s-12 1-18 4z" fill="#f4f6fa"/>
+ <path d="M92 236l-14 10 22 62 10-28zM128 236l14 10-22 62-10-28z" fill="#3a4360"/>
+ <rect x="138" y="270" width="24" height="30" rx="4" fill="#fff" stroke="#c9cfdc"/><rect x="143" y="276" width="14" height="3" rx="1.5" fill="#2c6bd6"/><rect x="143" y="283" width="10" height="2" rx="1" fill="#b9c0d0"/>
+ <path d="M100 206h20v30c-6 4-14 4-20 0z" fill="url(#sk)"/>
+ <path d="M58 132c0-44 24-74 52-74s52 30 52 74c0 18-4 34-8 46-4-24-10-42-16-50-16 8-40 10-60 4-6 12-10 28-12 46-4-12-8-28-8-46z" fill="url(#hr)"/>
+ <path d="M70 128c0-40 18-60 40-60s40 20 40 60c0 40-18 78-40 78s-40-38-40-78z" fill="url(#sk)"/>
+ <path d="M68 118c6-36 24-54 46-54 20 0 34 14 38 40-18-4-32-12-40-24-6 18-24 32-44 38z" fill="url(#hr)"/>
+ <ellipse cx="70" cy="140" rx="5" ry="9" fill="#e8bfa6"/><ellipse cx="150" cy="140" rx="5" ry="9" fill="#e8bfa6"/>
+ ${mood==='serious'?`<path d="M84 118l18 3M136 118l-18 3" stroke="#2a1d17" stroke-width="3.2" stroke-linecap="round"/>`
+  :`<path d="M83 ${mood==='shock'?114:117}q9-4 19 0M118 ${mood==='shock'?114:117}q10-4 19 0" fill="none" stroke="#2a1d17" stroke-width="3.2" stroke-linecap="round"/>`}
+ ${mood==='wink'?`<path d="M86 134q7-5 14 0" fill="none" stroke="#2a1d17" stroke-width="3" stroke-linecap="round"/>`
+  :`<ellipse cx="93" cy="134" rx="6.5" ry="${mood==='shock'?6:5}" fill="#fff"/><circle cx="93" cy="134" r="3.6" fill="#3b2a20"/><circle cx="94.4" cy="132.6" r="1.1" fill="#fff"/>`}
+ <ellipse cx="127" cy="134" rx="6.5" ry="${mood==='shock'?6:5}" fill="#fff"/><circle cx="127" cy="134" r="3.6" fill="#3b2a20"/><circle cx="128.4" cy="132.6" r="1.1" fill="#fff"/>
+ <path d="M84 129q9-6 18 0M118 129q9-6 18 0" fill="none" stroke="#2a1d17" stroke-width="1.6"/>
+ <path d="M110 140q-3 12 0 16 3 1 5-1" fill="none" stroke="#c99a82" stroke-width="2" stroke-linecap="round"/>
+ ${mood==='shock'?`<ellipse cx="110" cy="172" rx="5" ry="6" fill="#9b4a4a"/>`
+  :mood==='serious'?`<path d="M101 171h18" stroke="#a5584f" stroke-width="3" stroke-linecap="round"/>`
+  :`<path d="M99 168q11 9 22 0" fill="none" stroke="#a5584f" stroke-width="3" stroke-linecap="round"/>`}
+ <g fill="none" stroke="#2b3245" stroke-width="2"><rect x="81" y="125" width="25" height="18" rx="6"/><rect x="114" y="125" width="25" height="18" rx="6"/><path d="M106 132h8"/></g>
+</svg>`;
+
+const botto = mood => `
+<svg viewBox="0 0 220 340" role="img" aria-label="Botto, a bot account">
+ <defs><linearGradient id="bm" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#eef1f6"/><stop offset="1" stop-color="#cdd4e0"/></linearGradient></defs>
+ <path d="M110 56V34" stroke="#8a93aa" stroke-width="3"/><circle cx="110" cy="30" r="6" fill="${mood==='caught'?'#d1495b':'#2c6bd6'}"/>
+ <rect x="48" y="56" width="124" height="112" rx="34" fill="url(#bm)" stroke="#b6bfce"/>
+ <rect x="62" y="80" width="96" height="52" rx="18" fill="#161a2e"/>
+ ${mood==='caught'?`<path d="M84 98l12 12M96 98l-12 12M124 98l12 12M136 98l-12 12" stroke="#ff6b7d" stroke-width="4" stroke-linecap="round"/>`
+  :`<rect x="80" y="100" width="18" height="7" rx="3.5" fill="#62d2ff"/><rect x="122" y="100" width="18" height="7" rx="3.5" fill="#62d2ff"/>`}
+ ${mood==='disguise'?`<path d="M64 96q22-14 46 2 24-16 46-2l-4 16q-20-10-42 4-22-14-42-4z" fill="#2b3245" opacity=".92"/><path d="M48 86h124" stroke="#2b3245" stroke-width="6" stroke-linecap="round"/>`:''}
+ <rect x="94" y="168" width="32" height="14" fill="#b6bfce"/>
+ <path d="M40 340c2-80 26-156 70-156s68 76 70 156z" fill="url(#bm)" stroke="#b6bfce"/>
+ <rect x="86" y="214" width="48" height="30" rx="8" fill="#fff" stroke="#b6bfce"/>
+ <text x="110" y="234" font-family="Inter,sans-serif" font-weight="700" font-size="13" text-anchor="middle" fill="#d1495b">BOT</text>
+</svg>`;
+
+const ghost = () => `
+<svg viewBox="0 0 220 340" role="img" aria-label="Leakage">
+ <defs><linearGradient id="lk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f2f8"/><stop offset="1" stop-color="#dcd8e6"/></linearGradient></defs>
+ <path d="M40 300V156c0-62 32-100 70-100s70 38 70 100v144l-18-14-17 14-18-14-17 14-18-14-17 14-18-14z" fill="url(#lk)" stroke="#bdb6cc"/>
+ <path d="M74 140l24 10M146 140l-24 10" stroke="#3a3550" stroke-width="4" stroke-linecap="round"/>
+ <ellipse cx="88" cy="166" rx="9" ry="11" fill="#d1495b"/><ellipse cx="132" cy="166" rx="9" ry="11" fill="#d1495b"/>
+ <path d="M92 206q18-10 36 0" fill="none" stroke="#3a3550" stroke-width="4" stroke-linecap="round"/>
+ <rect x="58" y="234" width="104" height="30" rx="8" fill="#d1495b"/>
+ <text x="110" y="254" font-family="Inter,sans-serif" font-weight="600" font-size="14" text-anchor="middle" fill="#fff">crawled_at</text>
+</svg>`;
+
+const CH = {aiko:{name:'Aiko',cls:'',draw:aiko},botto:{name:'Botto',cls:'bot',draw:botto},ghost:{name:'Leakage',cls:'ghost',draw:ghost}};
+
+/* ---------- panel helpers ---------- */
+const bar = (label,pct,val,cls='') => `<div class="row"><span>${label}</span><div class="track"><div class="fill ${cls}" style="width:${pct}%"></div></div><span>${val}</span></div>`;
+const vs = (l,h,b) => `<div class="vs"><span class="n h">${h}</span><span class="l">${l}</span><span class="n bt">${b}</span></div>`;
+const folder = c => `<svg width="34" height="28" viewBox="0 0 34 28"><path d="M2 5h11l3 4h16v17H2z" fill="${c}" stroke="none"/></svg>`;
+const years = [[2007,1,0],[2008,3,0],[2009,16,1],[2010,12,0],[2011,17,4],[2012,17,83],[2013,16,7],[2014,14,5],[2015,4,0]];
+const keep = ['statuses_count','followers_count','friends_count','favourites_count','listed_count','default_profile','default_profile_image','geo_enabled','profile_use_background_image'];
+const trans = ['name','screen_name','url','location','profile_banner_url','description','created_at'];
+const drop = ['id','lang','time_zone','utc_offset','crawled_at','updated','timestamp','test_set_1','test_set_2','profile_image_url','profile_*_color ×6','background urls ×3','verified','protected','following','notifications','is_translator','contributors_enabled','follow_request_sent'];
+const chips = (arr,c) => arr.map((x,i)=>`<span class="chip ${c}" style="animation-delay:${i*40}ms">${x}</span>`).join('');
+
+/* ---------- the episode ---------- */
+const TC = {h:'var(--blue)', s:'var(--pink)', t:'#d08a1e', f:'#6b5ca5'};
+const grp = [['genuine accounts',3474,'h'],['social spambots #2',3457,'s'],['traditional #4',1128,'t'],['traditional #1',1000,'t'],['social spambots #1',991,'s'],['social spambots #3',464,'s'],['traditional #3',403,'t'],['traditional #2',100,'t']];
+const gbar = (l,v,c,max,txt) => `<div class="row"><span>${l}</span><div class="track"><div class="fill" style="width:${Math.max(1.5,v/max*100)}%;background:${TC[c]}"></div></div><span>${txt??v.toLocaleString('en')}</span></div>`;
+const tkey = `<div class="key"><span><i style="background:${TC.h}"></i>human</span><span><i style="background:${TC.s}"></i>social spambot</span><span><i style="background:${TC.t}"></i>traditional spambot</span></div>`;
+
+const S = [
+ {who:'aiko',mood:'happy',fx:'speed',panel:`<div class="card title"><p class="logo">Fake Account Hunt</p><span class="sub">Episode 1 · The 8 groups</span></div>`,
+  lines:['Hi! I\'m <b>Aiko</b>, your data guide. This time we use the full Cresci-2017 release: <b>8 groups</b> of humans, social spambots and traditional spambots!',
+         'Mission: teach a machine to tell a <b>real human</b> from a <b>fake account</b>, and check it can catch bots it has never met. Press <b>Next</b>!']},
+ {who:'botto',mood:'disguise',panel:`<div class="card"><h2>A whole gang of suspects</h2>
+   <div class="duo"><div class="tile p"><b>Social spambots</b><small>copy humans: political retweets, app promotion, Amazon products</small></div><div class="tile y"><b>Traditional spambots</b><small>old-school spam: links, job offers</small></div>
+   <div class="tile b"><b>Humans</b><small>real, verified people</small></div></div></div>`,
+  lines:['Hehe… I\'m <b>Botto</b>. And this time I brought my whole family: three social spambot campaigns and four traditional spambot groups. Good luck!']},
+ {who:'aiko',mood:'serious',panel:`<div class="card"><h2>Finding the full treasure</h2>
+   <div class="files"><div class="file">${folder('#b9bfd6')}<div><b>Kaggle copy</b><small>only 2 groups (1.58 GB)</small></div></div>
+   <div class="file" style="animation-delay:.15s">${folder('#2fbf8f')}<div><b>Bot Repository · Indiana University</b><small>cresci-2017.csv.zip · 466 MB · full release</small></div></div></div>
+   <p style="margin-top:10px"><span class="stamp">research only</span> The archive's licence: academic use, no redistribution.</p></div>`,
+  lines:['Our first Kaggle copy had only <b>2 groups</b>. So we downloaded the full release from the <b>Bot Repository</b> of Indiana University: 466 MB.',
+         'Its licence says <b>research only</b>. Perfect for a university project, but we never republish the raw data.']},
+ {who:'aiko',mood:'shock',panel:`<div class="card"><h2>11,017 accounts in 8 groups</h2>${grp.map(([l,v,c])=>gbar(l,v,c,3474)).join('')}${tkey}</div>`,
+  lines:['<b>11,017 accounts</b>! Only <b>31.5%</b> are humans and <b>68.5%</b> are bots. In real life it\'s the opposite: the researchers chose these numbers.',
+         'And look at the tiny groups: traditional spambots #2 has only <b>100 accounts</b>. Every split we make must keep each group\'s share, so we <b>stratify by group</b>.']},
+ {who:'aiko',mood:'serious',panel:`<div class="card"><h2>Eight groups, many formats</h2>
+   <div class="duo"><div class="tile y"><code>1183552203000L</code><small>creation date as epoch milliseconds (traditional #1)</small></div><div class="tile y"><code>Tue Jun 11 … 2013</code><small>Twitter's text format (everyone else)</small></div>
+   <div class="tile y"><code>NULL</code><small>for a whole group: lang, theme, banner (traditional #1)</small></div><div class="tile y"><code>— missing —</code><small>test_set columns only in some groups</small></div></div></div>`,
+  lines:['Each group was collected at a different time, by a different tool. Dates come in <b>three formats</b>, and some groups have <b>NULL in an entire column</b>.',
+         'If we let the computer guess, these differences alone would reveal the group! So every conversion follows an <b>explicit rule</b>, written once in <b>src/features.py</b>.']},
+ {who:'ghost',fx:'danger',panel:`<div class="card"><h2>Data leakage!</h2><p>Collection year of each group:</p>
+   <div class="chips"><span class="chip" style="background:#ffe7c2">2010 · traditional #1</span><span class="chip" style="background:var(--pink2)">2014 · social #1 #2 #3, traditional #2</span><span class="chip" style="background:#d6e8ff">2015 · humans</span><span class="chip" style="background:#ffe7c2">2016 · traditional #3 #4</span></div>
+   <p style="margin-top:12px">Accuracy with the collection year alone: <span class="stamp">100%</span></p></div>`,
+  lines:['Mwahaha! I\'m <b>Leakage</b>, and I\'m stronger than ever! Every group was collected in its own year. Use my column: <b>100% accuracy</b>!',
+         '…but I only know <b>when the researchers pressed download</b>. Nothing about bots. Your model would be useless on a new account!']},
+ {who:'aiko',mood:'shock',fx:'speed',panel:`<div class="card"><h2>Leaks removed</h2>
+   ${bar('collection year',100,'100%')}${bar('test_set_2 filled',95.8,'95.8%')}${bar('lang',70.7,'70.7%','g')}
+   <div class="stackbar"><div style="width:21%;background:var(--mint)">9 kept</div><div style="width:17%;background:#e0b400">7</div><div style="width:62%;background:#8a90ad">26 dropped</div></div></div>`,
+  lines:['Leakage has friends: whether the <b>test_set_2</b> column is filled gives 95.8%, and <b>lang</b> marks the Italian campaign and the NULL group.',
+         'So out of 42 columns, we keep <b>9</b>, transform <b>7</b> into cleaner features and drop <b>26</b>. Rule: if a score is close to 100%, we hunt for leaks first!']},
+ {who:'aiko',mood:'serious',panel:`<div class="card"><h2>Born in batches</h2><p>Share of each group created in its busiest year</p>
+   ${gbar('social #2 · 2014',98,'s',100,'98%')}${gbar('traditional #2 · 2014',99,'t',100,'99%')}${gbar('traditional #4 · 2009',86,'t',100,'86%')}${gbar('social #1 · 2012',83,'s',100,'83%')}${gbar('traditional #1 · 2009',76,'t',100,'76%')}${gbar('humans · any year',17,'h',100,'≤ 17%')}</div>`,
+  lines:['Bot campaigns create their accounts <b>in batches</b>: 98% of social spambots #2 were born in 2014, 86% of traditional #4 in 2009. Humans are spread over many years.',
+         'A model using <b>account age</b> could learn "born in 2014 = bot". That recognises one campaign, not bots in general. We\'ll put age on trial in Episode 2!']},
+ {who:'aiko',mood:'wink',panel:`<div class="card"><h2>The banner time machine</h2><p>Banners appeared on Twitter in <b>September 2012</b>.</p>
+   ${gbar('traditional #1 (2010)',0,'t',100,'0%')}${gbar('humans (2015)',91,'h',100,'91%')}${gbar('traditional #4 (2016)',100,'t',100,'100%')}</div>`,
+  lines:['Another trap: accounts collected in 2010 <b>could not</b> have a banner, it didn\'t exist yet! So "no banner" partly measures <b>when</b> a group was collected.',
+         'We keep <b>has_banner</b>, but we watch it closely in the explanations.']},
+ {who:'botto',mood:'caught',fx:'danger',panel:`<div class="card"><h2>Every bot leaves a trace</h2>
+   <div class="vshead"><span>Human</span><span></span><span>Bots</span></div>
+   ${vs('likes given','1,286','0 – 1')}${vs('tweets per day','4.9','0.01 – 17.7')}${vs('followers ÷ friends','1.02','0.12 social #2')}
+   <div class="duo" style="margin-top:10px"><div class="tile p"><small>social #2</small><b>banner, URL, bio, location: all 0%</b></div><div class="tile y"><small>traditional #4</small><b>banner, URL, bio, location: all 100%</b></div></div></div>`,
+  lines:['Hey! You found our weak spot: <b>none of us gives likes</b>. Median 1,286 for humans, 0 or 1 for every bot group!',
+         'And each campaign has its <b>own signature</b>: social #2 leaves its profile totally empty, traditional #4 fills in everything. Hmm… that might confuse a model that only knows one of us.']},
+ {who:'aiko',mood:'serious',panel:`<div class="card"><h2>The tweet ocean</h2>
+   <div class="duo"><div class="tile b"><span class="big">2.2 GB</span><small>of tweets in 5 groups</small></div><div class="tile p"><span class="big">50</span><small>kept per account</small></div></div>
+   ${gbar('bot groups with tweets',100,'s',100,'100%')}${gbar('humans with tweets',31,'h',100,'31%')}${gbar('traditional #2 #3 #4',1.5,'t',100,'0%')}</div>`,
+  lines:['Millions of tweets! We read them 500,000 rows at a time and keep <b>50 per account</b>, so it runs on a normal laptop.',
+         'Plot twist: only <b>31% of humans</b> have tweets, and three bot groups have <b>none</b>. Mixing tweets into the main model would create a "no tweets" leak. So tweets get their own <b>fair experiment</b>.']},
+ {who:'botto',mood:'caught',panel:`<div class="card"><h2>Habits in the tweets</h2>
+   <div class="vshead"><span>Humans</span><span></span><span>Bots (median)</span></div>
+   ${vs('apps used','2','1')}${vs('retweets','24%','0%')}${vs('links per tweet','0.12','1.0 trad. #1')}</div>`,
+  lines:['Our tweets are… a bit monotonous. Every bot group posts from <b>one single app</b> and none of us retweets. Traditional #1 even puts a <b>link in every tweet</b>.']},
+ {who:'aiko',mood:'wink',fx:'speed',panel:`<div class="card"><h2>Next: the model battle</h2>
+   <div class="tl"><div><span>✓</span>8 groups loaded and cleaned</div><div><span>✓</span>Leaks removed: 26 columns dropped</div><div><span>✓</span>23 profile features + 12 tweet features</div>
+   <div class="todo"><span>2</span>4 models, cross-validation, final test</div><div class="todo"><span>3</span>Can the model catch bots it has never seen?</div></div>
+   <a class="go" href="episode2.html">Watch Episode 2 ▶</a></div>`,
+  lines:['Data cleaned, leaks removed, clues found! Next episode: four models fight, and the <b>big test</b>: catching bots they have never seen. See you there!']},
+];
+
+
+/* ---------- engine ---------- */
+const $ = id => document.getElementById(id);
+const flat = [];
+S.forEach((s,si)=>s.lines.forEach((l,li)=>flat.push({si,li})));
+let pos = 0, timer = null, shown = -1;
+
+$('dots').innerHTML = S.map(()=>'<i></i>').join('');
+$('sparks').innerHTML = Array.from({length:10},(_,i)=>`<span class="spark" style="left:${(i*37+7)%96}%;top:${(i*53+11)%60}%;animation-delay:${i*0.17}s"></span>`).join('');
+
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function type(html){
+  const el = $('line');
+  el.innerHTML = html;
+  clearInterval(timer);
+  if (reduce) return;
+  const chars = [];
+  const walk = n => { for (const c of [...n.childNodes]) {
+    if (c.nodeType === 3) { const f = document.createDocumentFragment();
+      for (const ch of c.textContent) { const s = document.createElement('span'); s.className='ch'; s.textContent = ch; f.appendChild(s); chars.push(s); }
+      c.replaceWith(f);
+    } else walk(c); } };
+  walk(el);
+  let i = 0;
+  timer = setInterval(()=>{ for (let k=0;k<2&&i<chars.length;k++) chars[i++].classList.add('v'); if (i>=chars.length) { clearInterval(timer); timer=null; } }, 18);
+}
+function finishTyping(){
+  if (!timer) return false;
+  clearInterval(timer); timer = null;
+  document.querySelectorAll('#line .ch').forEach(s=>s.classList.add('v'));
+  return true;
+}
+function render(){
+  const {si,li} = flat[pos]; const s = S[si]; const c = CH[s.who];
+  if (si !== shown) {
+    $('panel').innerHTML = s.panel;
+    const h = $('hero'); h.innerHTML = c.draw(s.mood); h.classList.remove('pop'); void h.offsetWidth; h.classList.add('pop');
+    $('fx').className = s.fx ? 'on ' + s.fx : '';
+    $('sparks').style.display = s.fx === 'speed' ? '' : 'none';
+    shown = si;
+  }
+  $('who').textContent = c.name; $('who').className = c.cls;
+  type(s.lines[li]);
+  [...$('dots').children].forEach((d,i)=>d.className = i<si?'done':i===si?'on':'');
+  $('count').textContent = `Scene ${si+1} / ${S.length}`;
+  $('back').disabled = pos === 0;
+  $('next').innerHTML = pos === flat.length-1 ? 'Replay ↺' : 'Next <span class="arr">▶</span>';
+}
+function next(){
+  if (finishTyping()) return;
+  pos = pos === flat.length-1 ? 0 : pos+1;
+  if (pos === 0) shown = -1;
+  render();
+}
+function back(){ finishTyping(); if (pos>0){ pos--; render(); } }
+
+$('next').addEventListener('click', next);
+$('back').addEventListener('click', back);
+$('box').addEventListener('click', e => { if (!e.target.closest('button')) next(); });
+addEventListener('keydown', e => {
+  if (e.key==='ArrowRight' || e.key===' ' || e.key==='Enter') { if (e.target.tagName!=='BUTTON' || e.key==='ArrowRight') { e.preventDefault(); next(); } }
+  if (e.key==='ArrowLeft') { e.preventDefault(); back(); }
+});
+window.claude?.hot?.snapshot?.(()=>({pos}));
+const start = d => { pos = Math.min(Math.max(+(d?.pos)||0,0), flat.length-1); render(); };
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+}
+</script>
+</body>
+</html>
